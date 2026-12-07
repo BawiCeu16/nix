@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
@@ -65,32 +66,53 @@ class _SearchPageState extends State<SearchPage> {
             resizeToAvoidBottomInset: false,
             body: SafeArea(
               bottom: false,
-              child: NixScrollbar(
-                child: CustomScrollView(
-                  scrollCacheExtent: const .pixels(600.0),
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  slivers: [
-                    SliverAppBar(
-                      centerTitle: true,
-                      systemOverlayStyle: brightness == Brightness.dark
-                          ? SystemUiOverlayStyle.light.copyWith(
-                              statusBarColor: Colors.transparent,
-                            )
-                          : SystemUiOverlayStyle.dark.copyWith(
-                              statusBarColor: Colors.transparent,
-                            ),
-                      floating: false,
-                      snap: false,
-                      scrolledUnderElevation: 0,
-                      elevation: 0,
-                      backgroundColor: Colors.transparent,
-                      expandedHeight: 30,
-                      bottom: PreferredSize(
-                        preferredSize: const Size.fromHeight(60),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool isCompact =
+                      PaddingController.isCompactHeight(context);
+                  final EdgeInsets barPadding =
+                      PaddingController.centeredHorizontalPadding(
+                        availableWidth: constraints.maxWidth,
+                        maxContentWidth: 840.0,
+                        minPadding: 16.0,
+                      );
+                  final EdgeInsets listPadding =
+                      PaddingController.centeredHorizontalPadding(
+                        availableWidth: constraints.maxWidth,
+                        maxContentWidth: 840.0,
+                        minPadding: 12.0,
+                      );
+                  return NixScrollbar(
+                    child: CustomScrollView(
+                      scrollCacheExtent: const .pixels(600.0),
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      slivers: [
+                        SliverAppBar(
+                          centerTitle: true,
+                          systemOverlayStyle: brightness == Brightness.dark
+                              ? SystemUiOverlayStyle.light.copyWith(
+                                  statusBarColor: Colors.transparent,
+                                )
+                              : SystemUiOverlayStyle.dark.copyWith(
+                                  statusBarColor: Colors.transparent,
+                                ),
+                          floating: false,
+                          snap: false,
+                          scrolledUnderElevation: 0,
+                          elevation: 0,
+                          backgroundColor: Colors.transparent,
+                          expandedHeight: isCompact ? 8 : 30,
+                          bottom: PreferredSize(
+                            preferredSize: const Size.fromHeight(60),
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                barPadding.left,
+                                0,
+                                barPadding.right,
+                                isCompact ? 8 : 20,
+                              ),
                           child: SearchBar(
                             backgroundColor: WidgetStatePropertyAll(
                               colorScheme.surface,
@@ -131,7 +153,7 @@ class _SearchPageState extends State<SearchPage> {
                           child: SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            padding: barPadding,
                             child: Row(
                               children: [
                                 NixChoiceChip<SearchFilter>(
@@ -181,9 +203,7 @@ class _SearchPageState extends State<SearchPage> {
                               child: SizedBox.shrink(),
                             )
                           : SliverPadding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
+                              padding: barPadding,
                               sliver: SliverList(
                                 delegate: SliverChildListDelegate([
                                   Row(
@@ -382,7 +402,7 @@ class _SearchPageState extends State<SearchPage> {
                       )
                     else if (_controller.selectedFilter == SearchFilter.tracks)
                       SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: listPadding,
                         sliver: SliverList.builder(
                           itemCount: _controller.searchResults.length + 1,
                           itemBuilder: (context, index) {
@@ -404,7 +424,7 @@ class _SearchPageState extends State<SearchPage> {
                       )
                     else if (_controller.selectedFilter == SearchFilter.artists)
                       SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: listPadding,
                         sliver: SliverList.builder(
                           itemCount: _controller.searchArtists.length + 1,
                           itemBuilder: (context, index) {
@@ -483,7 +503,7 @@ class _SearchPageState extends State<SearchPage> {
                     else if (_controller.selectedFilter ==
                         SearchFilter.playlists)
                       SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: listPadding,
                         sliver: SliverList.builder(
                           itemCount: _controller.searchPlaylists.length + 1,
                           itemBuilder: (context, index) {
@@ -553,7 +573,7 @@ class _SearchPageState extends State<SearchPage> {
                       )
                     else if (_controller.selectedFilter == SearchFilter.albums)
                       SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: listPadding,
                         sliver: SliverList.builder(
                           itemCount: _controller.searchAlbums.length + 1,
                           itemBuilder: (context, index) {
@@ -632,7 +652,9 @@ class _SearchPageState extends State<SearchPage> {
                       ),
                   ],
                 ),
-              ),
+              );
+              },
+            ),
             ),
           ),
         );

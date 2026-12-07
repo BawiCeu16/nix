@@ -114,4 +114,68 @@ class PaddingController {
   }) {
     return (index == length - 1) ? outer : inner;
   }
+
+  /// Returns whether the viewport height is in a compact landscape band.
+  static bool isCompactHeight(
+    BuildContext context, {
+    double threshold = 500.0,
+  }) {
+    return MediaQuery.sizeOf(context).height < threshold;
+  }
+
+  /// Calculates symmetric horizontal inset so content stays at most
+  /// [maxContentWidth] wide on large screens while preserving [minPadding].
+  static double centeredHorizontalInset({
+    required double availableWidth,
+    double maxContentWidth = 840.0,
+    double minPadding = 16.0,
+  }) {
+    final double extra = (availableWidth - maxContentWidth) / 2.0;
+    return extra > minPadding ? extra : minPadding;
+  }
+
+  /// Returns symmetric horizontal [EdgeInsets] using [centeredHorizontalInset],
+  /// with optional [top] and [bottom] padding.
+  static EdgeInsets centeredHorizontalPadding({
+    required double availableWidth,
+    double maxContentWidth = 840.0,
+    double minPadding = 16.0,
+    double top = 0.0,
+    double bottom = 0.0,
+  }) {
+    final double horizontal = centeredHorizontalInset(
+      availableWidth: availableWidth,
+      maxContentWidth: maxContentWidth,
+      minPadding: minPadding,
+    );
+    return EdgeInsets.fromLTRB(horizontal, top, horizontal, bottom);
+  }
+
+  /// Wraps a scrollable page body with horizontal/cutout [SafeArea] (keeping
+  /// vertical control with slivers/spacers) and computes centered horizontal
+  /// padding capped at [maxContentWidth].
+  static Widget centeredResponsiveBody({
+    required Widget Function(BuildContext context, EdgeInsets padding) builder,
+    double maxContentWidth = 840.0,
+    double minPadding = 16.0,
+    double top = 0.0,
+    double bottom = 0.0,
+  }) {
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final EdgeInsets padding = centeredHorizontalPadding(
+            availableWidth: constraints.maxWidth,
+            maxContentWidth: maxContentWidth,
+            minPadding: minPadding,
+            top: top,
+            bottom: bottom,
+          );
+          return builder(context, padding);
+        },
+      ),
+    );
+  }
 }

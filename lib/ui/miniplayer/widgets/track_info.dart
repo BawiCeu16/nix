@@ -55,7 +55,7 @@ class _TrackInfoState extends State<TrackInfo> {
     final bool isMiniplayer = widget.data.clampedProgress < 0.5;
     final animDuration = isMiniplayer ? NixDurations.medium : Duration.zero;
 
-    return Column(
+    final column = Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -131,6 +131,14 @@ class _TrackInfoState extends State<TrackInfo> {
         ),
       ],
     );
+
+    if (isMiniplayer && !widget.isLandscape) {
+      return MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: column,
+      );
+    }
+    return column;
   }
 
   @override

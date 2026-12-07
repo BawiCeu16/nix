@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:m3e_buttons/m3e_buttons.dart';
 import 'package:m3e_dropdown_menu/m3e_dropdown_menu.dart' as dd;
@@ -37,7 +38,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     final settingsParams = context.watch<SettingsProvider>();
     final colorScheme = Theme.of(context).colorScheme;
     final double dropdownMaxHeight =
-        (MediaQuery.sizeOf(context).height * 0.42).clamp(160.0, 350.0);
+        (MediaQuery.sizeOf(context).height * 0.42).clamp(96.0, 350.0);
 
     return ListenableBuilder(
       listenable: _controller,
@@ -51,8 +52,11 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
             backgroundColor: colorScheme.surfaceContainer,
             elevation: 0,
           ),
-          body: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          body: PaddingController.centeredResponsiveBody(
+            top: 8.0,
+            bottom: 8.0,
+            builder: (context, padding) => ListView(
+              padding: padding,
             physics: const BouncingScrollPhysics(),
             children: [
               const NixSectionHeader(title: 'Theme & Colors', topPadding: 16),
@@ -486,6 +490,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
               ),
               const NixBottomSpacer(),
             ],
+          ),
           ),
         );
       },

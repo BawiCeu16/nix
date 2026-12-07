@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +15,7 @@ import 'package:nix/ui/widgets/common/nix_bottom_spacer.dart';
 import 'package:nix/ui/widgets/common/nix_artwork.dart';
 import 'package:nix/ui/widgets/common/nix_scrollbar.dart';
 import 'package:nix/ui/screens/music/controllers/artists_controller.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:nix/ui/widgets/common/nix_sort_widget.dart';
 
 class ArtistsPage extends StatefulWidget {
@@ -83,16 +85,23 @@ class _ArtistsPageState extends State<ArtistsPage> {
                 ),
               ];
             },
-            body: Consumer<MusicProvider>(
+            body: PaddingController.centeredResponsiveBody(
+              maxContentWidth: 1400.0,
+              minPadding: 16.0,
+              top: 8.0,
+              bottom: 8.0,
+              builder: (context, gridPadding) => Consumer<MusicProvider>(
             builder: (context, music, child) {
               final sortedArtists = _controller.getSortedArtists(music.artists);
               final crossAxisCount = context
                   .watch<SettingsProvider>()
                   .artistGridCrossAxisCount;
               final screenSize = MediaQuery.sizeOf(context);
-              final bool isLandscape = screenSize.width > screenSize.height;
+              final bool useAdaptiveGrid =
+                  screenSize.width > screenSize.height ||
+                  screenSize.width >= 600.0;
 
-              final int effectiveColumns = isLandscape
+              final int effectiveColumns = useAdaptiveGrid
                   ? (screenSize.width / 160).round().clamp(3, 8)
                   : crossAxisCount;
               final isDense = effectiveColumns > 2;
@@ -101,7 +110,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
                   ? 8.0
                   : (isDense ? 12.0 : 16.0);
 
-              final gridDelegate = isLandscape
+              final gridDelegate = useAdaptiveGrid
                   ? const SliverGridDelegateWithMaxCrossAxisExtent(
                       maxCrossAxisExtent: 160.0,
                       mainAxisSpacing: 12.0,
@@ -130,7 +139,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
                     ),
                     slivers: [
                       SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                        padding: gridPadding,
                         sliver: SliverGrid(
                           gridDelegate: gridDelegate,
                           delegate: SliverChildBuilderDelegate((
@@ -234,6 +243,7 @@ class _ArtistsPageState extends State<ArtistsPage> {
               );
             },
           ),
+        ),
         ),
       );
       },
@@ -384,8 +394,17 @@ class _ArtistTracksPageState extends State<ArtistTracksPage> {
 
                   final double leftPaneWidth =
                       (constraints.maxWidth * 0.38).clamp(260.0, 300.0);
-                  final double avatarSize =
-                      (constraints.maxHeight * 0.38).clamp(90.0, 150.0);
+                  final double maxAvatarSize = math.max(
+                    110.0,
+                    leftPaneWidth - 44.0,
+                  );
+                  // Keep compact landscape phones (<550px height) with Play/Shuffle
+                  // immediately reachable on-screen; enlarge avatar on bigger screens.
+                  final double avatarSize = constraints.maxHeight >= 550.0
+                      ? math
+                            .min(maxAvatarSize, constraints.maxHeight * 0.44)
+                            .clamp(110.0, 256.0)
+                      : (constraints.maxHeight * 0.38).clamp(90.0, 150.0);
 
                   final Widget avatar = Hero(
                     tag: 'artist_artwork_${widget.artistName}',
@@ -483,29 +502,37 @@ class _ArtistTracksPageState extends State<ArtistTracksPage> {
                                     title: "No tracks found",
                                   ),
                                 )
-                              : NixScrollbar(
-                                  child: ListView.builder(
-                                    scrollCacheExtent: const .pixels(600.0),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 12,
+                              : LayoutBuilder(
+                                  builder: (context, rightConstraints) =>
+                                      NixScrollbar(
+                                    child: ListView.builder(
+                                      scrollCacheExtent: const .pixels(600.0),
+                                      padding:
+                                          PaddingController.centeredHorizontalPadding(
+                                            availableWidth:
+                                                rightConstraints.maxWidth,
+                                            maxContentWidth: 880.0,
+                                            minPadding: 16.0,
+                                            top: 12.0,
+                                            bottom: 12.0,
+                                          ),
+                                      physics: const BouncingScrollPhysics(),
+                                      itemCount: tracks.length + 1,
+                                      itemBuilder: (context, index) {
+                                        if (index == tracks.length) {
+                                          return const NixBottomSpacer();
+                                        }
+                                        final track = tracks[index];
+                                        return M3ETrackTile(
+                                          track: track,
+                                          playlistContext: tracks,
+                                          isFirst: index == 0,
+                                          isLast: index == tracks.length - 1,
+                                          index: index,
+                                          totalCount: tracks.length,
+                                        );
+                                      },
                                     ),
-                                    physics: const BouncingScrollPhysics(),
-                                    itemCount: tracks.length + 1,
-                                    itemBuilder: (context, index) {
-                                      if (index == tracks.length) {
-                                        return const NixBottomSpacer();
-                                      }
-                                      final track = tracks[index];
-                                      return M3ETrackTile(
-                                        track: track,
-                                        playlistContext: tracks,
-                                        isFirst: index == 0,
-                                        isLast: index == tracks.length - 1,
-                                        index: index,
-                                        totalCount: tracks.length,
-                                      );
-                                    },
                                   ),
                                 ),
                         ),

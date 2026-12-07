@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
@@ -118,47 +119,70 @@ class _NavigationScreenState extends State<NavigationScreen>
           },
           child: Scaffold(
             resizeToAvoidBottomInset: false,
-            body: Row(
+            body: CustomMultiChildLayout(
+              delegate: _NavigationLayerDelegate(
+                animation: _controller.animation,
+              ),
               children: [
                 if (isLandscape)
-                  AnimatedBuilder(
-                    animation: _controller.animation,
-                    builder: (context, child) {
-                      return Transform.translate(
-                        offset: Offset(
-                          -_controller.animation.value * 80.0,
-                          0,
-                        ),
-                        child: child,
-                      );
-                    },
-                    child: SafeArea(
-                      right: false,
-                      bottom: false,
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          left: MediaQuery.viewPaddingOf(context).left >
-                                  MediaQuery.paddingOf(context).left
-                              ? (MediaQuery.viewPaddingOf(context).left -
-                                  MediaQuery.paddingOf(context).left)
-                              : 0.0,
-                        ),
-                        child: NavigationRail(
-                          minWidth: 80.0,
-                          backgroundColor:
-                              Theme.of(context).colorScheme.surface,
-                          selectedIndex: _controller.selectedIndex,
-                          onDestinationSelected:
-                              _controller.setSelectedIndex,
-                          labelType: NavigationRailLabelType.all,
-                          destinations: _navRailDestinations,
+                  LayoutId(
+                    id: _NavigationLayerSlot.rail,
+                    child: AnimatedBuilder(
+                      animation: _controller.animation,
+                      builder: (context, child) {
+                        return Transform.translate(
+                          offset: Offset(
+                            -_controller.animation.value * 80.0,
+                            0,
+                          ),
+                          child: child,
+                        );
+                      },
+                      child: SafeArea(
+                        right: false,
+                        bottom: false,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: MediaQuery.viewPaddingOf(context).left >
+                                    MediaQuery.paddingOf(context).left
+                                ? (MediaQuery.viewPaddingOf(context).left -
+                                    MediaQuery.paddingOf(context).left)
+                                : 0.0,
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              return SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: constraints.maxHeight,
+                                  ),
+                                  child: IntrinsicHeight(
+                                    child: NavigationRail(
+                                      minWidth: 80.0,
+                                      backgroundColor: Theme.of(
+                                        context,
+                                      ).colorScheme.surface,
+                                      selectedIndex: _controller.selectedIndex,
+                                      onDestinationSelected:
+                                          _controller.setSelectedIndex,
+                                      labelType: NavigationRailLabelType.all,
+                                      destinations: _navRailDestinations,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ),
                     ),
                   ),
-                Expanded(
-                  key: const ValueKey('navigation_main_stack'),
+
+                // Main tab content + portrait NavigationBar
+                LayoutId(
+                  id: _NavigationLayerSlot.content,
                   child: SizedBox(
+                    key: const ValueKey('navigation_main_stack'),
                     height: double.infinity,
                     child: Stack(
                       children: [
@@ -217,7 +241,7 @@ class _NavigationScreenState extends State<NavigationScreen>
                           ),
                         ),
 
-                        // Bottom Navigation Bar
+                        // Bottom Navigation Bar (portrait only)
                         if (!isLandscape)
                           Align(
                             alignment: Alignment.bottomCenter,
@@ -251,15 +275,16 @@ class _NavigationScreenState extends State<NavigationScreen>
                                         sheetAnimation:
                                             _controller.animation,
                                         isVisible: isVisible,
-                                        shadowOpacity: settings
-                                            .miniplayerShadowOpacity,
+                                        shadowOpacity:
+                                            settings.miniplayerShadowOpacity,
                                       );
                                     },
                                   ),
                                   MediaQuery(
                                     data: MediaQueryData(
                                       padding: EdgeInsets.only(
-                                          bottom: bottom ?? 0),
+                                        bottom: bottom ?? 0,
+                                      ),
                                     ),
                                     child: NavigationBar(
                                       backgroundColor: Theme.of(
@@ -276,64 +301,71 @@ class _NavigationScreenState extends State<NavigationScreen>
                               ),
                             ),
                           ),
-
-                        // Player Overlay: Opacity (Black + onSecondary Dimming) & Wallpaper
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            ignoring: _controller.animation.value <= 0.01,
-                            child: AnimatedBuilder(
-                              animation: _controller.animation,
-                              builder: (context, child) {
-                                if (_controller.animation.value <= 0.01) {
-                                  return const SizedBox();
-                                }
-
-                                final opacityValue = _controller
-                                    .animation.value
-                                    .clamp(0.0, 1.0);
-                                final dimValue = (_controller
-                                            .animation.value *
-                                        1.2)
-                                    .clamp(0.0, 1.0);
-                                final surfaceColor = Theme.of(
-                                  context,
-                                ).colorScheme.surface;
-
-                                return Stack(
-                                  children: [
-                                    Container(
-                                      color: surfaceColor.withValues(
-                                          alpha: dimValue),
-                                    ),
-                                    Opacity(
-                                      opacity: opacityValue,
-                                      child: Container(
-                                          color: surfaceColor),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-
-                        // The Morphing Player Layer — smooth presence fade animation
-                        Selector<CurrentMusicProvider, bool>(
-                          selector: (_, p) => p.currentTrack != null,
-                          builder: (context, hasTrack, _) {
-                            return MiniplayerPresenceTransition(
-                              hasTrack: hasTrack,
-                              child: NowPlaying(
-                                animation: _controller.animation,
-                                bottomInset: bottom ?? 0.0,
-                                navBarHeight: isLandscape ? 0.0 : 80.0,
-                                navRailWidth: isLandscape ? 80.0 : 0.0,
-                              ),
-                            );
-                          },
-                        ),
                       ],
                     ),
+                  ),
+                ),
+
+                // Layer 2: Full-Screen Player Overlay Dimming & Surface Wallpaper (above navigation)
+                LayoutId(
+                  id: _NavigationLayerSlot.overlay,
+                  child: AnimatedBuilder(
+                    animation: _controller.animation,
+                    builder: (context, child) {
+                      if (_controller.animation.value <= 0.01) {
+                        return const IgnorePointer(
+                          ignoring: true,
+                          child: SizedBox.shrink(),
+                        );
+                      }
+
+                      final double clampedVal = _controller.animation.value
+                          .clamp(0.0, 1.0);
+                      final double opacityValue = isLandscape
+                          ? ((clampedVal - 0.15) / 0.85).clamp(0.0, 1.0)
+                          : clampedVal;
+                      final double dimValue = isLandscape
+                          ? (clampedVal * 0.45).clamp(0.0, 0.45)
+                          : (_controller.animation.value * 1.2).clamp(0.0, 1.0);
+                      final surfaceColor = Theme.of(
+                        context,
+                      ).colorScheme.surface;
+
+                      return IgnorePointer(
+                        ignoring: false,
+                        child: Stack(
+                          children: [
+                            Container(
+                              color: (isLandscape ? Colors.black : surfaceColor)
+                                  .withValues(alpha: dimValue),
+                            ),
+                            Opacity(
+                              opacity: opacityValue,
+                              child: Container(color: surfaceColor),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+                // Layer 3: Morphing Miniplayer / Expanded NowPlaying / QueueView (above navigation)
+                LayoutId(
+                  id: _NavigationLayerSlot.player,
+                  child: Selector<CurrentMusicProvider, bool>(
+                    selector: (_, p) => p.currentTrack != null,
+                    builder: (context, hasTrack, _) {
+                      return MiniplayerPresenceTransition(
+                        hasTrack: hasTrack,
+                        child: NowPlaying(
+                          animation: _controller.animation,
+                          bottomInset: bottom ?? 0.0,
+                          navBarHeight: isLandscape ? 0.0 : 80.0,
+                          navRailWidth: isLandscape ? 80.0 : 0.0,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -342,5 +374,66 @@ class _NavigationScreenState extends State<NavigationScreen>
         );
       },
     );
+  }
+}
+
+enum _NavigationLayerSlot { rail, content, overlay, player }
+
+/// Lays out [NavigationRail], tab content, dimming overlay, and [NowPlaying] in
+/// stacked layers so the collapsed Miniplayer clears the actual measured rail
+/// width while Expanded NowPlaying and QueueView fill the entire screen above
+/// navigation with zero left-side gap.
+class _NavigationLayerDelegate extends MultiChildLayoutDelegate {
+  final Animation<double> animation;
+
+  _NavigationLayerDelegate({required this.animation})
+      : super(relayout: animation);
+
+  @override
+  void performLayout(Size size) {
+    double railWidth = 0.0;
+    if (hasChild(_NavigationLayerSlot.rail)) {
+      final Size railSize = layoutChild(
+        _NavigationLayerSlot.rail,
+        BoxConstraints(
+          minWidth: 0.0,
+          maxWidth: double.infinity,
+          minHeight: size.height,
+          maxHeight: size.height,
+        ),
+      );
+      positionChild(_NavigationLayerSlot.rail, Offset.zero);
+      railWidth = railSize.width.clamp(0.0, size.width);
+    }
+
+    if (hasChild(_NavigationLayerSlot.content)) {
+      final double contentWidth = math.max(0.0, size.width - railWidth);
+      layoutChild(
+        _NavigationLayerSlot.content,
+        BoxConstraints.tight(Size(contentWidth, size.height)),
+      );
+      positionChild(_NavigationLayerSlot.content, Offset(railWidth, 0.0));
+    }
+
+    if (hasChild(_NavigationLayerSlot.overlay)) {
+      layoutChild(_NavigationLayerSlot.overlay, BoxConstraints.tight(size));
+      positionChild(_NavigationLayerSlot.overlay, Offset.zero);
+    }
+
+    if (hasChild(_NavigationLayerSlot.player)) {
+      final double t = animation.value.clamp(0.0, 1.0);
+      final double playerLeft = railWidth * (1.0 - t);
+      final double playerWidth = math.max(0.0, size.width - playerLeft);
+      layoutChild(
+        _NavigationLayerSlot.player,
+        BoxConstraints.tight(Size(playerWidth, size.height)),
+      );
+      positionChild(_NavigationLayerSlot.player, Offset(playerLeft, 0.0));
+    }
+  }
+
+  @override
+  bool shouldRelayout(_NavigationLayerDelegate oldDelegate) {
+    return oldDelegate.animation != animation;
   }
 }

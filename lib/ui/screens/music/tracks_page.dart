@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:nix/ui/widgets/common/m3e_track_list.dart';
 import 'package:nix/models/music/track.dart';
@@ -93,18 +94,26 @@ class _TracksPageState extends State<TracksPage> {
                 ),
               ];
             },
-            body: NixRefreshableList(
-              isEmpty: sortedTracks.isEmpty,
-              onRefresh: () async =>
-                  await context.read<MusicProvider>().scanDevice(),
-              emptyState: const NixEmptyState(
-                icon: FlutterRemix.music_2_line,
-                title: "No tracks available",
-              ),
-              child: NixScrollbar(
-                child: M3ETrackList(
-                  tracks: sortedTracks,
-                  playlistContext: sortedTracks,
+            body: PaddingController.centeredResponsiveBody(
+              minPadding: 12.0,
+              top: 4.0,
+              bottom: 4.0,
+              builder: (context, padding) => NixRefreshableList(
+                isEmpty: sortedTracks.isEmpty,
+                onRefresh: () async =>
+                    await context.read<MusicProvider>().scanDevice(),
+                emptyState: const NixEmptyState(
+                  icon: FlutterRemix.music_2_line,
+                  title: "No tracks available",
+                ),
+                child: NixScrollbar(
+                  child: M3ETrackList(
+                    tracks: sortedTracks,
+                    playlistContext: sortedTracks,
+                    decoration: M3ETrackList.defaultDecoration.copyWith(
+                      margin: padding,
+                    ),
+                  ),
                 ),
               ),
             ),

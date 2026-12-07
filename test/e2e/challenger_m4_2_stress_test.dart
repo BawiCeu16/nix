@@ -297,9 +297,22 @@ void main() {
 
       tester.expectNoOverflow();
 
+      // Scroll to and expand Miniplayer Shadow section so Shadow Style dropdown mounts
+      await tester.dragUntilVisible(
+        find.text('Miniplayer Shadow'),
+        find.byType(ListView),
+        const Offset(0, -150),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Miniplayer Shadow'));
+      await tester.pumpAndSettle();
+
       // Find M3EDropdownMenu
       final dropdownFinder = find.byType(M3EDropdownMenu<String>);
       expect(dropdownFinder, findsAtLeastNWidgets(1));
+
+      await tester.ensureVisible(dropdownFinder.first);
+      await tester.pumpAndSettle();
 
       // Tap to open dropdown
       await tester.tap(dropdownFinder.first);
@@ -315,8 +328,20 @@ void main() {
 
       tester.expectNoOverflow();
 
+      await tester.dragUntilVisible(
+        find.text('Miniplayer Shadow'),
+        find.byType(ListView),
+        const Offset(0, -150),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Miniplayer Shadow'));
+      await tester.pumpAndSettle();
+
       final dropdownFinder = find.byType(M3EDropdownMenu<String>);
       expect(dropdownFinder, findsAtLeastNWidgets(1));
+
+      await tester.ensureVisible(dropdownFinder.first);
+      await tester.pumpAndSettle();
 
       await tester.tap(dropdownFinder.first);
       await tester.pumpAndSettle();

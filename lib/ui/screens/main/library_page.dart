@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
 import 'package:provider/provider.dart';
@@ -43,14 +44,14 @@ class _LibraryPageState extends State<LibraryPage> {
             backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
             elevation: 0,
           ),
-          body: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Consumer<MusicProvider>(
+          body: PaddingController.centeredResponsiveBody(
+            top: 8.0,
+            builder: (context, padding) => Consumer<MusicProvider>(
               builder: (context, music, child) {
                 return NixRefreshableList(
                   onRefresh: () => _controller.refreshLibrary(context),
                   child: ListView(
-                    padding: const EdgeInsets.only(top: 8.0),
+                    padding: padding,
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
@@ -69,8 +70,11 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                 ),
               ];
             },
-            body: Consumer<MusicProvider>(
-            builder: (context, music, child) {
+            body: PaddingController.centeredResponsiveBody(
+              top: 8.0,
+              bottom: 8.0,
+              builder: (context, padding) => Consumer<MusicProvider>(
+                builder: (context, music, child) {
               final playlists = music.playlists;
               final colorScheme = Theme.of(context).colorScheme;
               return NixRefreshableList(
@@ -94,7 +98,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                 child: NixScrollbar(
                   child: ListView.builder(
                     scrollCacheExtent: const .pixels(600.0),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    padding: padding,
                     physics: const AlwaysScrollableScrollPhysics(
                       parent: BouncingScrollPhysics(),
                     ),
@@ -181,6 +185,7 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
               );
             },
           ),
+        ),
         ),
       );
       },

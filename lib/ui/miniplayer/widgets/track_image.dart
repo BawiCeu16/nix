@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:on_audio_query_forked/on_audio_query.dart';
@@ -26,6 +27,8 @@ class TrackImage extends StatefulWidget {
   final PlayerAnimationData data;
   final Animation<double> lyricsAnim;
   final bool isLandscape;
+  final double landscapeProgress;
+  final double? explicitLandscapeSize;
 
   const TrackImage({
     super.key,
@@ -40,6 +43,8 @@ class TrackImage extends StatefulWidget {
     required this.data,
     required this.lyricsAnim,
     this.isLandscape = false,
+    this.landscapeProgress = 1.0,
+    this.explicitLandscapeSize,
   });
 
   @override
@@ -106,10 +111,34 @@ class _TrackImageState extends State<TrackImage> {
     );
 
     if (widget.isLandscape) {
-      final double artSize = (widget.screenSize.height - widget.topInset - 48.0).clamp(140.0, 240.0);
-      final borderRadius = BorderRadius.circular(16.0);
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final double morphT = widget.landscapeProgress.clamp(0.0, 1.0);
+          final double artSize;
+          if (widget.explicitLandscapeSize != null) {
+            artSize = widget.explicitLandscapeSize!;
+          } else {
+            final double availW = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : widget.screenSize.width * 0.48;
+            final double availH = constraints.hasBoundedHeight
+                ? constraints.maxHeight
+                : math.max(0.0, widget.screenSize.height - widget.topInset);
+            final double edgePadding = availH < 440.0 ? 28.0 : 46.0;
+            final double minSize = math.min(availW, availH).clamp(0.0, 120.0);
+            artSize = math
+                .min(availW - edgePadding, availH - edgePadding)
+                .clamp(minSize, 560.0);
+          }
 
-      return AnimatedBuilder(
+          // Morph padding (12 -> 0) and corner radius (100 -> 15) cleanly
+          // across sheet expansion, matching portrait TrackImage transitions.
+          final double innerPad = 12.0 * (1.0 - morphT);
+          final double radiusVal = rangeProgress(a: 100.0, b: 15.0, c: morphT);
+          final borderRadius = BorderRadius.circular(radiusVal);
+          final double overlayOpacity = ((morphT - 0.5) * 2.0).clamp(0.0, 1.0);
+
+          return AnimatedBuilder(
         animation: Listenable.merge([widget.sAnim, widget.lyricsAnim]),
         builder: (context, child) {
           final double sVal = widget.sAnim.value;
@@ -121,9 +150,11 @@ class _TrackImageState extends State<TrackImage> {
             child: SizedBox(
               height: artSize,
               width: artSize,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
+              child: Padding(
+                padding: EdgeInsets.all(innerPad),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
                   if (sVal > 0.001)
                     Positioned.fill(
                       child: Transform.translate(
@@ -164,11 +195,15 @@ class _TrackImageState extends State<TrackImage> {
                   ),
                   Consumer<SleepTimerProvider>(
                     builder: (context, timer, _) {
-                      if (!timer.isActive) return const SizedBox();
+                      if (!timer.isActive || overlayOpacity <= 0.001) {
+                        return const SizedBox();
+                      }
                       return Positioned(
                         top: 10,
                         left: 10,
-                        child: GestureDetector(
+                        child: Opacity(
+                          opacity: overlayOpacity,
+                          child: GestureDetector(
                           onTap: context.read<SettingsProvider>().timerGesture ==
                                   TimerGesture.tap
                               ? () => SleepTimerDialog.show(context)
@@ -208,20 +243,27 @@ class _TrackImageState extends State<TrackImage> {
                             ),
                           ),
                         ),
+                        ),
                       );
                     },
                   ),
-                  if (!isRepeatOne)
+                  if (!isRepeatOne && overlayOpacity > 0.001)
                     Positioned(
                       bottom: 8,
                       left: 8,
                       right: 8,
-                      child: NixUpNextIndicator(data: widget.data),
+                      child: Opacity(
+                        opacity: overlayOpacity,
+                        child: NixUpNextIndicator(data: widget.data),
+                      ),
                     ),
                 ],
               ),
+              ),
             ),
           );
+        },
+      );
         },
       );
     }

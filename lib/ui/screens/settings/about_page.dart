@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:material_3_expressive/components/buttons/m3e_buttons.dart';
 import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
@@ -44,8 +45,11 @@ class _AboutPageState extends State<AboutPage> {
             backgroundColor: colorScheme.surfaceContainer,
             elevation: 0,
           ),
-          body: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          body: PaddingController.centeredResponsiveBody(
+            top: 8.0,
+            bottom: 8.0,
+            builder: (context, padding) => ListView(
+              padding: padding,
             physics: const BouncingScrollPhysics(),
             children: [
               Center(
@@ -185,6 +189,7 @@ class _AboutPageState extends State<AboutPage> {
 
               const NixBottomSpacer(),
             ],
+          ),
           ),
         );
       },

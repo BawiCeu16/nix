@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +15,7 @@ import 'package:nix/ui/widgets/common/nix_bottom_spacer.dart';
 import 'package:nix/ui/widgets/common/nix_playlist_cover.dart';
 import 'package:nix/ui/widgets/common/nix_scrollbar.dart';
 import 'package:nix/ui/screens/music/controllers/playlists_controller.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 
 class PlaylistViewPage extends StatefulWidget {
   final String playlistName;
@@ -246,8 +248,13 @@ class _PlaylistViewPageState extends State<PlaylistViewPage> {
                     260.0,
                     320.0,
                   );
-                  final double artworkSize = (constraints.maxHeight * 0.45)
-                      .clamp(120.0, 200.0);
+                  final double maxArtworkSize = math.max(
+                    130.0,
+                    leftWidth - 40.0,
+                  );
+                  final double artworkSize = math
+                      .min(maxArtworkSize, constraints.maxHeight * 0.56)
+                      .clamp(130.0, 280.0);
 
                   return SafeArea(
                     top: false,
@@ -326,13 +333,20 @@ class _PlaylistViewPageState extends State<PlaylistViewPage> {
                                     title: "No tracks here yet",
                                   ),
                                 )
-                              : NixScrollbar(
-                                  child: ReorderableListView.builder(
-                                    scrollCacheExtent: const .pixels(600.0),
-                                    buildDefaultDragHandles: !isSystemPlaylist,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
+                              : LayoutBuilder(
+                                  builder: (context, rightConstraints) =>
+                                      NixScrollbar(
+                                    child: ReorderableListView.builder(
+                                      scrollCacheExtent: const .pixels(600.0),
+                                      buildDefaultDragHandles:
+                                          !isSystemPlaylist,
+                                      padding:
+                                          PaddingController.centeredHorizontalPadding(
+                                            availableWidth:
+                                                rightConstraints.maxWidth,
+                                            maxContentWidth: 880.0,
+                                            minPadding: 12.0,
+                                          ),
                                     physics: const BouncingScrollPhysics(),
                                     itemCount: tracks.length,
                                     footer: const NixBottomSpacer(
@@ -426,6 +440,7 @@ class _PlaylistViewPageState extends State<PlaylistViewPage> {
                                       );
                                     },
                                   ),
+                                ),
                                 ),
                         ),
                       ],

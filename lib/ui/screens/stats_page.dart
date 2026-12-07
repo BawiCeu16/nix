@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:on_audio_query_forked/on_audio_query.dart';
 import 'package:provider/provider.dart';
@@ -79,14 +80,18 @@ class _StatsPageState extends State<StatsPage> {
                 ),
               ];
             },
-            body: ExpressiveRefreshIndicator(
-            onRefresh: () async {
-              final music = context.read<MusicProvider>();
-              _controller.calculateStats(music);
-            },
-            child: ListView(
-              scrollCacheExtent: const .pixels(600.0),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            body: PaddingController.centeredResponsiveBody(
+              minPadding: 14.0,
+              top: 8.0,
+              bottom: 8.0,
+              builder: (context, padding) => ExpressiveRefreshIndicator(
+                onRefresh: () async {
+                  final music = context.read<MusicProvider>();
+                  _controller.calculateStats(music);
+                },
+                child: ListView(
+                  scrollCacheExtent: const .pixels(600.0),
+                  padding: padding,
               physics: const AlwaysScrollableScrollPhysics(
                 parent: BouncingScrollPhysics(),
               ),
@@ -202,6 +207,7 @@ class _StatsPageState extends State<StatsPage> {
               ],
             ),
           ),
+        ),
         ),
       );
     },

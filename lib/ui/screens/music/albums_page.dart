@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:on_audio_query_forked/on_audio_query.dart';
@@ -17,6 +18,7 @@ import 'package:nix/ui/widgets/common/cd_widget.dart';
 import 'package:nix/ui/widgets/common/nix_artwork.dart';
 import 'package:nix/ui/widgets/common/nix_scrollbar.dart';
 import 'package:nix/ui/screens/music/controllers/albums_controller.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:nix/ui/widgets/common/nix_sort_widget.dart';
 
 class AlbumsPage extends StatefulWidget {
@@ -91,21 +93,34 @@ class _AlbumsPageState extends State<AlbumsPage> {
                 ),
               ];
             },
-            body: Consumer<MusicProvider>(
-              builder: (context, music, child) {
-                final sortedAlbums = _controller.getSortedAlbums(music.albums);
+            body: PaddingController.centeredResponsiveBody(
+              maxContentWidth: 1400.0,
+              minPadding: 16.0,
+              top: 16.0,
+              builder: (context, padding) {
+                context.select<CurrentMusicProvider, bool>(
+                  (p) => p.showMiniPlayer,
+                );
+                final EdgeInsets gridPadding = padding.copyWith(
+                  bottom: NixBottomSpacer.calculateHeight(context),
+                );
+                return Consumer<MusicProvider>(
+                  builder: (context, music, child) {
+                    final sortedAlbums = _controller.getSortedAlbums(
+                      music.albums,
+                    );
 
-                return NixRefreshableList(
-                  isEmpty: sortedAlbums.isEmpty,
-                  onRefresh: () async => await music.scanDevice(),
-                  emptyState: const NixEmptyState(
-                    icon: FlutterRemix.disc_line,
-                    title: "No albums found",
-                  ),
-                  child: NixScrollbar(
-                    child: GridView.builder(
-                      scrollCacheExtent: const .pixels(600.0),
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+                    return NixRefreshableList(
+                      isEmpty: sortedAlbums.isEmpty,
+                      onRefresh: () async => await music.scanDevice(),
+                      emptyState: const NixEmptyState(
+                        icon: FlutterRemix.disc_line,
+                        title: "No albums found",
+                      ),
+                      child: NixScrollbar(
+                        child: GridView.builder(
+                          scrollCacheExtent: const .pixels(600.0),
+                          padding: gridPadding,
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
@@ -136,7 +151,9 @@ class _AlbumsPageState extends State<AlbumsPage> {
                   ),
                 );
               },
-            ),
+            );
+            },
+          ),
           ),
         );
       },
@@ -377,8 +394,13 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
                   // Landscape 2-column split view (>= 600px)
                   final double leftWidth =
                       (constraints.maxWidth * 0.38).clamp(260.0, 320.0);
-                  final double artworkSize =
-                      (constraints.maxHeight * 0.45).clamp(120.0, 200.0);
+                  final double maxArtworkSize = math.max(
+                    130.0,
+                    leftWidth - 40.0,
+                  );
+                  final double artworkSize = math
+                      .min(maxArtworkSize, constraints.maxHeight * 0.56)
+                      .clamp(130.0, 280.0);
 
                   final cdWidget = _buildCdWidget(
                     context: context,
@@ -454,28 +476,35 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
                                     title: "No tracks found",
                                   ),
                                 )
-                              : NixScrollbar(
-                                  child: ListView.builder(
-                                    scrollCacheExtent: const .pixels(600.0),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
+                              : LayoutBuilder(
+                                  builder: (context, rightConstraints) =>
+                                      NixScrollbar(
+                                    child: ListView.builder(
+                                      scrollCacheExtent: const .pixels(600.0),
+                                      padding:
+                                          PaddingController.centeredHorizontalPadding(
+                                            availableWidth:
+                                                rightConstraints.maxWidth,
+                                            maxContentWidth: 880.0,
+                                            minPadding: 12.0,
+                                          ),
+                                      physics: const BouncingScrollPhysics(),
+                                      itemCount: tracks.length + 1,
+                                      itemBuilder: (context, index) {
+                                        if (index == tracks.length) {
+                                          return const NixBottomSpacer();
+                                        }
+                                        final track = tracks[index];
+                                        return M3ETrackTile(
+                                          track: track,
+                                          playlistContext: tracks,
+                                          isFirst: index == 0,
+                                          isLast: index == tracks.length - 1,
+                                          index: index,
+                                          totalCount: tracks.length,
+                                        );
+                                      },
                                     ),
-                                    physics: const BouncingScrollPhysics(),
-                                    itemCount: tracks.length + 1,
-                                    itemBuilder: (context, index) {
-                                      if (index == tracks.length) {
-                                        return const NixBottomSpacer();
-                                      }
-                                      final track = tracks[index];
-                                      return M3ETrackTile(
-                                        track: track,
-                                        playlistContext: tracks,
-                                        isFirst: index == 0,
-                                        isLast: index == tracks.length - 1,
-                                        index: index,
-                                        totalCount: tracks.length,
-                                      );
-                                    },
                                   ),
                                 ),
                         ),

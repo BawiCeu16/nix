@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 import 'package:nix/providers/settings_provider.dart';
@@ -47,8 +48,11 @@ class _GesturesSettingsPageState extends State<GesturesSettingsPage> {
             backgroundColor: colorScheme.surfaceContainer,
             elevation: 0,
           ),
-          body: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          body: PaddingController.centeredResponsiveBody(
+            top: 8.0,
+            bottom: 8.0,
+            builder: (context, padding) => ListView(
+              padding: padding,
             physics: const BouncingScrollPhysics(),
             children: [
               const NixSectionHeader(title: 'Gestures', topPadding: 16),
@@ -261,6 +265,7 @@ class _GesturesSettingsPageState extends State<GesturesSettingsPage> {
               ),
               const NixBottomSpacer(),
             ],
+          ),
           ),
         );
       },

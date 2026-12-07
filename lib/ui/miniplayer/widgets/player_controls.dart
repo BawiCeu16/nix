@@ -64,42 +64,45 @@ class PlayerControls extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              BouncingSkipButton.previous(
-                iconSize: 32.0,
-                icon: FlutterRemix.skip_back_fill,
-                color: onSecondary,
-                onPressed: onPrevious ?? () => currentMusic.playPrevious(),
-              ),
-              const SizedBox(width: 24),
-              SizedBox(
-                height: 56,
-                width: 56,
-                child: FloatingActionButton(
-                  onPressed: onTogglePlay,
-                  elevation: 0,
-                  backgroundColor:
-                      Theme.of(context).colorScheme.primaryContainer,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(100.0),
-                  ),
-                  child: AnimatedIcon(
-                    progress: playPauseAnim,
-                    icon: AnimatedIcons.play_pause,
-                    size: 32.0,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                BouncingSkipButton.previous(
+                  iconSize: 32.0,
+                  icon: FlutterRemix.skip_back_fill,
+                  color: onSecondary,
+                  onPressed: onPrevious ?? () => currentMusic.playPrevious(),
+                ),
+                const SizedBox(width: 24),
+                SizedBox(
+                  height: 56,
+                  width: 56,
+                  child: FloatingActionButton(
+                    onPressed: onTogglePlay,
+                    elevation: 0,
+                    backgroundColor:
+                        Theme.of(context).colorScheme.primaryContainer,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(100.0),
+                    ),
+                    child: AnimatedIcon(
+                      progress: playPauseAnim,
+                      icon: AnimatedIcons.play_pause,
+                      size: 32.0,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 24),
-              BouncingSkipButton.next(
-                iconSize: 32.0,
-                icon: FlutterRemix.skip_forward_fill,
-                color: onSecondary,
-                onPressed: onNext ?? () => currentMusic.playNext(),
-              ),
-            ],
+                const SizedBox(width: 24),
+                BouncingSkipButton.next(
+                  iconSize: 32.0,
+                  icon: FlutterRemix.skip_forward_fill,
+                  color: onSecondary,
+                  onPressed: onNext ?? () => currentMusic.playNext(),
+                ),
+              ],
+            ),
           ),
         ],
       );

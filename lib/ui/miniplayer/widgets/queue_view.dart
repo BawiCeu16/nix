@@ -13,6 +13,7 @@ import 'package:nix/ui/widgets/common/nix_scrollbar.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:nix/core/hive_keys.dart';
 import 'package:nix/core/format.dart';
+import 'package:nix/ui/controllers/padding_controller.dart';
 
 class QueueView extends StatefulWidget {
   final double queueProgressValue;
@@ -216,376 +217,400 @@ class _QueueViewState extends State<QueueView> {
         offset: Offset(0, (1 - clampedProgress) * widget.maxOffset),
         child: SafeArea(
           bottom: false,
-          child: Padding(
-            padding: EdgeInsets.only(top: widget.topInset + 60),
-            child: RepaintBoundary(
-              child: ClipRRect(
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(30.0),
-                  topRight: Radius.circular(30.0),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final bool isUltraShort = PaddingController.isCompactHeight(
+                context,
+                threshold: 350.0,
+              );
+              final double topPadding =
+                  widget.topInset + (isUltraShort ? 24.0 : 56.0);
+              return Padding(
+                padding: PaddingController.centeredHorizontalPadding(
+                  availableWidth: constraints.maxWidth,
+                  maxContentWidth: 820.0,
+                  minPadding: 0.0,
+                  top: topPadding,
                 ),
-                child: Container(
-                  color: Theme.of(context).colorScheme.surfaceContainer,
-                  child: Column(
-                    children: [
-                      // Drag Handle Pill
-                      Center(
-                        child: Container(
-                          margin: const EdgeInsets.only(top: 8, bottom: 8),
-                          height: 4,
-                          width: 40,
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant
-                                .withValues(alpha: .4),
-                            borderRadius: BorderRadius.circular(100.0),
+                child: RepaintBoundary(
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(30.0),
+                      topRight: Radius.circular(30.0),
+                    ),
+                    child: Container(
+                      color: Theme.of(context).colorScheme.surfaceContainer,
+                      child: Column(
+                        children: [
+                          // Drag Handle Pill
+                          Center(
+                            child: Container(
+                              margin: const EdgeInsets.only(top: 8, bottom: 8),
+                              height: 4,
+                              width: 40,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant
+                                    .withValues(alpha: .4),
+                                borderRadius: BorderRadius.circular(100.0),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      // Scrollable List container
-                      Expanded(
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            M3EFloatingToolbarVerticalNestedScroll(
-                              expanded: _isToolbarExpanded,
-                              onExpand: () =>
-                                  setState(() => _isToolbarExpanded = true),
-                              onCollapse: () =>
-                                  setState(() => _isToolbarExpanded = false),
-                              child: NixScrollbar(
-                                controller: widget.controller,
-                                // Material 3 Expressive Segmented List with Decoration
-                                child: M3EReorderableSegmentedList.builder(
-                                  controller: widget.controller,
-                                  physics: widget.queueProgressValue == 1.0
-                                      ? const BouncingScrollPhysics(
-                                          parent:
-                                              AlwaysScrollableScrollPhysics(),
-                                        )
-                                      : const NeverScrollableScrollPhysics(),
-                                  header: Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: 24.0,
-                                      top: 8.0,
-                                      bottom: 12.0,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Text(
-                                          "Queue",
-                                          style: TextStyle(
-                                            fontSize: 22.0,
-                                            fontWeight: FontWeight.w700,
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.onSurface,
-                                            letterSpacing: -0.5,
-                                          ),
-                                        ),
-                                        const Spacer(),
-                                      ],
-                                    ),
+                          // Scrollable List container
+                          Expanded(
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                M3EFloatingToolbarVerticalNestedScroll(
+                                  expanded: _isToolbarExpanded,
+                                  onExpand: () =>
+                                      setState(() => _isToolbarExpanded = true),
+                                  onCollapse: () => setState(
+                                    () => _isToolbarExpanded = false,
                                   ),
-                                  footer: const SizedBox(height: 100),
-                                  keyBuilder: (index) =>
-                                      ValueKey(tracks[index].id),
-                                  itemCount: tracks.length,
-                                  buildDefaultDragHandles: false,
-                                  selectionMode: M3ESelectionMode.single,
-                                  selectionTrigger: M3ESelectionTrigger.tap,
-                                  selectedIndices: selectedIndices,
-                                  onSelectionChanged: (set) {
-                                    if (set.isNotEmpty &&
-                                        set.first < tracks.length) {
-                                      currentMusic.playTrack(
-                                        tracks[set.first],
-                                        playlist: playlist,
-                                      );
-                                      HapticUtils.selection(
-                                        context.read<SettingsProvider>(),
-                                      );
-                                    }
-                                  },
-                                  showSelectionCheckmark: false,
-                                  dragPlaceholderColor: Theme.of(
-                                    context,
-                                  ).colorScheme.surfaceContainerLow,
-
-                                  decoration: M3ESegmentedListDecoration(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.surface,
-                                    selectedColor: Theme.of(
-                                      context,
-                                    ).colorScheme.primaryContainer,
-                                    outerRadius: 16.0,
-                                    innerRadius: 5.0,
-                                    pressedRadius: 100.0,
-                                    pressedScale: 0.98,
-                                    hoveredRadius: 16.0,
-                                    selectedRadius: 100.0,
-                                    dragRadius: 16.0,
-                                    dragElevation: 10.0,
-                                    dragScale: 1.00,
-                                    gap: 2.5,
-                                    padding: EdgeInsets.zero,
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 12.0,
-                                      vertical: 4.0,
-                                    ),
-                                  ),
-                                  onTap: (index) {
-                                    currentMusic.playTrack(
-                                      tracks[index],
-                                      playlist: playlist,
-                                    );
-                                    HapticUtils.selection(
-                                      context.read<SettingsProvider>(),
-                                    );
-                                  },
-
-                                  onReorder: (oldIndex, newIndex) {
-                                    if (isQueueLocked) return;
-                                    widget.onReorderEnd?.call();
-                                    _reorderItemCallback(oldIndex, newIndex);
-                                  },
-                                  itemBuilder: (itemContext, index) {
-                                    final track = tracks[index];
-                                    final isNowPlaying =
-                                        currentMusic.currentTrack?.id ==
-                                        track.id;
-                                    final colorScheme = Theme.of(
-                                      itemContext,
-                                    ).colorScheme;
-
-                                    return Dismissible(
-                                      key: ValueKey(
-                                        'dismiss_queue_${track.id}_${identityHashCode(track)}',
-                                      ),
-                                      direction: DismissDirection.endToStart,
-                                      background: Container(
-                                        color: colorScheme.errorContainer,
-                                        alignment: Alignment.centerRight,
+                                  child: NixScrollbar(
+                                    controller: widget.controller,
+                                    // Material 3 Expressive Segmented List with Decoration
+                                    child: M3EReorderableSegmentedList.builder(
+                                      controller: widget.controller,
+                                      physics: widget.queueProgressValue == 1.0
+                                          ? const BouncingScrollPhysics(
+                                              parent:
+                                                  AlwaysScrollableScrollPhysics(),
+                                            )
+                                          : const NeverScrollableScrollPhysics(),
+                                      header: Padding(
                                         padding: const EdgeInsets.only(
-                                          right: 24.0,
+                                          left: 24.0,
+                                          top: 8.0,
+                                          bottom: 12.0,
                                         ),
-                                        child: Icon(
-                                          FlutterRemix.delete_bin_line,
-                                          color: colorScheme.onErrorContainer,
+                                        child: Row(
+                                          children: [
+                                            Text(
+                                              "Queue",
+                                              style: TextStyle(
+                                                fontSize: 22.0,
+                                                fontWeight: FontWeight.w700,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurface,
+                                                letterSpacing: -0.5,
+                                              ),
+                                            ),
+                                            const Spacer(),
+                                          ],
                                         ),
                                       ),
-                                      onDismissed: (direction) {
-                                        currentMusic.removeFromQueue(index);
+                                      footer: const SizedBox(height: 100),
+                                      keyBuilder: (index) =>
+                                          ValueKey(tracks[index].id),
+                                      itemCount: tracks.length,
+                                      buildDefaultDragHandles: false,
+                                      selectionMode: M3ESelectionMode.single,
+                                      selectionTrigger: M3ESelectionTrigger.tap,
+                                      selectedIndices: selectedIndices,
+                                      onSelectionChanged: (set) {
+                                        if (set.isNotEmpty &&
+                                            set.first < tracks.length) {
+                                          currentMusic.playTrack(
+                                            tracks[set.first],
+                                            playlist: playlist,
+                                          );
+                                          HapticUtils.selection(
+                                            context.read<SettingsProvider>(),
+                                          );
+                                        }
                                       },
-                                      child: M3EListItem(
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                          horizontal: 8.0,
-                                          vertical: 8.0,
+                                      showSelectionCheckmark: false,
+                                      dragPlaceholderColor: Theme.of(
+                                        context,
+                                      ).colorScheme.surfaceContainerLow,
+
+                                      decoration: M3ESegmentedListDecoration(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.surface,
+                                        selectedColor: Theme.of(
+                                          context,
+                                        ).colorScheme.primaryContainer,
+                                        outerRadius: 16.0,
+                                        innerRadius: 5.0,
+                                        pressedRadius: 100.0,
+                                        pressedScale: 0.98,
+                                        hoveredRadius: 16.0,
+                                        selectedRadius: 100.0,
+                                        dragRadius: 16.0,
+                                        dragElevation: 10.0,
+                                        dragScale: 1.00,
+                                        gap: 2.5,
+                                        padding: EdgeInsets.zero,
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 12.0,
+                                          vertical: 4.0,
                                         ),
-                                        minHeight: 64.0,
-                                        leading: _ItemDragInterceptor(
-                                          child: M3EArtworkLeading(
-                                            trackId: track.id,
-                                            isPlaying: isNowPlaying,
+                                      ),
+                                      onTap: (index) {
+                                        currentMusic.playTrack(
+                                          tracks[index],
+                                          playlist: playlist,
+                                        );
+                                        HapticUtils.selection(
+                                          context.read<SettingsProvider>(),
+                                        );
+                                      },
+
+                                      onReorder: (oldIndex, newIndex) {
+                                        if (isQueueLocked) return;
+                                        widget.onReorderEnd?.call();
+                                        _reorderItemCallback(
+                                          oldIndex,
+                                          newIndex,
+                                        );
+                                      },
+                                      itemBuilder: (itemContext, index) {
+                                        final track = tracks[index];
+                                        final isNowPlaying =
+                                            currentMusic.currentTrack?.id ==
+                                            track.id;
+                                        final colorScheme = Theme.of(
+                                          itemContext,
+                                        ).colorScheme;
+
+                                        return Dismissible(
+                                          key: ValueKey(
+                                            'dismiss_queue_${track.id}_${identityHashCode(track)}',
                                           ),
-                                        ),
-                                        headline: _ItemDragInterceptor(
-                                          child: Text(
-                                            track.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
+                                          direction:
+                                              DismissDirection.endToStart,
+                                          background: Container(
+                                            color: colorScheme.errorContainer,
+                                            alignment: Alignment.centerRight,
+                                            padding: const EdgeInsets.only(
+                                              right: 24.0,
+                                            ),
+                                            child: Icon(
+                                              FlutterRemix.delete_bin_line,
+                                              color:
+                                                  colorScheme.onErrorContainer,
+                                            ),
                                           ),
-                                        ),
-                                        headlineStyle: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: isNowPlaying
-                                              ? FontWeight.bold
-                                              : FontWeight.w500,
-                                          color: isNowPlaying
-                                              ? colorScheme.onPrimaryContainer
-                                              : colorScheme.onSurface,
-                                        ),
-                                        supportingText: _ItemDragInterceptor(
-                                          child: ValueListenableBuilder<
-                                            Box<int>
-                                          >(
-                                            valueListenable:
-                                                Hive.box<int>(
-                                                  HiveKeys
-                                                      .trackPositionsBox,
-                                                ).listenable(
-                                                  keys: [track.id],
+                                          onDismissed: (direction) {
+                                            currentMusic.removeFromQueue(index);
+                                          },
+                                          child: M3EListItem(
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 8.0,
+                                                  vertical: 8.0,
                                                 ),
-                                            builder: (context, box, _) {
-                                              final savedMs = showResume
-                                                  ? box.get(track.id)
-                                                  : null;
-                                              final totalDurationStr = Duration(
-                                                milliseconds:
-                                                    track.duration,
-                                              ).shortFormat();
-                                              final durationStr =
-                                                  savedMs != null
+                                            minHeight: 64.0,
+                                            leading: _ItemDragInterceptor(
+                                              child: M3EArtworkLeading(
+                                                trackId: track.id,
+                                                isPlaying: isNowPlaying,
+                                              ),
+                                            ),
+                                            headline: _ItemDragInterceptor(
+                                              child: Text(
+                                                track.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            headlineStyle: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: isNowPlaying
+                                                  ? FontWeight.bold
+                                                  : FontWeight.w500,
+                                              color: isNowPlaying
+                                                  ? colorScheme
+                                                        .onPrimaryContainer
+                                                  : colorScheme.onSurface,
+                                            ),
+                                            supportingText: _ItemDragInterceptor(
+                                              child: ValueListenableBuilder<Box<int>>(
+                                                valueListenable: Hive.box<int>(
+                                                  HiveKeys.trackPositionsBox,
+                                                ).listenable(keys: [track.id]),
+                                                builder: (context, box, _) {
+                                                  final savedMs = showResume
+                                                      ? box.get(track.id)
+                                                      : null;
+                                                  final totalDurationStr =
+                                                      Duration(
+                                                        milliseconds:
+                                                            track.duration,
+                                                      ).shortFormat();
+                                                  final durationStr =
+                                                      savedMs != null
                                                       ? '${Duration(milliseconds: savedMs).shortFormat()} / $totalDurationStr'
                                                       : totalDurationStr;
 
-                                              return Text(
-                                                '${track.artist} · $durationStr',
-                                                maxLines: 1,
-                                                overflow:
-                                                    TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 14,
-                                                  color: isNowPlaying
-                                                      ? colorScheme
-                                                          .onPrimaryContainer
-                                                          .withValues(
-                                                            alpha: 0.8,
-                                                          )
-                                                      : colorScheme
-                                                          .onSurfaceVariant,
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                        trailing: isQueueLocked
-                                            ? _ItemDragInterceptor(
-                                                child: IconButton(
-                                                  key: const ValueKey(
-                                                    'locked_more',
-                                                  ),
-                                                  icon: Icon(
-                                                    FlutterRemix.more_2_fill,
-                                                    color: isNowPlaying
-                                                        ? colorScheme
-                                                            .onPrimaryContainer
-                                                        : colorScheme
-                                                            .onSurfaceVariant,
-                                                    size: 20,
-                                                  ),
-                                                  onPressed: () =>
-                                                      M3ETrackTile.showTrackMenu(
-                                                        context,
-                                                        track,
-                                                        showGoToOptions: false,
-                                                      ),
-                                                ),
-                                              )
-                                            : SizedBox(
-                                                key: const ValueKey(
-                                                  'unlocked_handle',
-                                                ),
-                                                width: 48,
-                                                height: 48,
-                                                child: Center(
-                                                  child: Icon(
-                                                    FlutterRemix.menu_line,
-                                                    color: colorScheme
-                                                        .onSurfaceVariant,
-                                                    size: 20,
-                                                  ),
-                                                ),
+                                                  return Text(
+                                                    '${track.artist} · $durationStr',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 14,
+                                                      color: isNowPlaying
+                                                          ? colorScheme
+                                                                .onPrimaryContainer
+                                                                .withValues(
+                                                                  alpha: 0.8,
+                                                                )
+                                                          : colorScheme
+                                                                .onSurfaceVariant,
+                                                    ),
+                                                  );
+                                                },
                                               ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                            // Floating Toolbar
-                            Positioned(
-                              bottom: 24,
-                              left: 0,
-                              right: 0,
-                              child: Center(
-                                child: M3EHorizontalFloatingToolbar(
-                                  expanded: _isToolbarExpanded,
-                                  tooltip: 'Queue Options',
-                                  decoration: M3EFloatingToolbarDecoration(
-                                    expandedShadowElevation: 0,
-                                    collapsedShadowElevation: 0,
-                                    colors: M3EFloatingToolbarColors(
-                                      toolbarContainerColor: Theme.of(
-                                        context,
-                                      ).colorScheme.primaryContainer,
-                                      toolbarContentColor: Theme.of(
-                                        context,
-                                      ).colorScheme.onPrimaryContainer,
-                                      fabContainerColor: Theme.of(
-                                        context,
-                                      ).colorScheme.primaryContainer,
-                                      fabContentColor: Theme.of(
-                                        context,
-                                      ).colorScheme.onPrimaryContainer,
+                                            ),
+                                            trailing: isQueueLocked
+                                                ? _ItemDragInterceptor(
+                                                    child: IconButton(
+                                                      key: const ValueKey(
+                                                        'locked_more',
+                                                      ),
+                                                      icon: Icon(
+                                                        FlutterRemix
+                                                            .more_2_fill,
+                                                        color: isNowPlaying
+                                                            ? colorScheme
+                                                                  .onPrimaryContainer
+                                                            : colorScheme
+                                                                  .onSurfaceVariant,
+                                                        size: 20,
+                                                      ),
+                                                      onPressed: () =>
+                                                          M3ETrackTile.showTrackMenu(
+                                                            context,
+                                                            track,
+                                                            showGoToOptions:
+                                                                false,
+                                                          ),
+                                                    ),
+                                                  )
+                                                : SizedBox(
+                                                    key: const ValueKey(
+                                                      'unlocked_handle',
+                                                    ),
+                                                    width: 48,
+                                                    height: 48,
+                                                    child: Center(
+                                                      child: Icon(
+                                                        FlutterRemix.menu_line,
+                                                        color: colorScheme
+                                                            .onSurfaceVariant,
+                                                        size: 20,
+                                                      ),
+                                                    ),
+                                                  ),
+                                          ),
+                                        );
+                                      },
                                     ),
                                   ),
-                                  content: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        onPressed: () {
-                                          settingsProvider.setIsQueueLocked(
-                                            !isQueueLocked,
-                                          );
-                                        },
-                                        icon: Icon(
-                                          isQueueLocked
-                                              ? FlutterRemix.lock_line
-                                              : FlutterRemix.lock_unlock_line,
+                                ),
+                                // Floating Toolbar
+                                Positioned(
+                                  bottom: 24,
+                                  left: 0,
+                                  right: 0,
+                                  child: Center(
+                                    child: M3EHorizontalFloatingToolbar(
+                                      expanded: _isToolbarExpanded,
+                                      tooltip: 'Queue Options',
+                                      decoration: M3EFloatingToolbarDecoration(
+                                        expandedShadowElevation: 0,
+                                        collapsedShadowElevation: 0,
+                                        colors: M3EFloatingToolbarColors(
+                                          toolbarContainerColor: Theme.of(
+                                            context,
+                                          ).colorScheme.primaryContainer,
+                                          toolbarContentColor: Theme.of(
+                                            context,
+                                          ).colorScheme.onPrimaryContainer,
+                                          fabContainerColor: Theme.of(
+                                            context,
+                                          ).colorScheme.primaryContainer,
+                                          fabContentColor: Theme.of(
+                                            context,
+                                          ).colorScheme.onPrimaryContainer,
                                         ),
-                                        tooltip: isQueueLocked
-                                            ? 'Unlock Queue'
-                                            : 'Lock Queue',
                                       ),
+                                      content: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            onPressed: () {
+                                              settingsProvider.setIsQueueLocked(
+                                                !isQueueLocked,
+                                              );
+                                            },
+                                            icon: Icon(
+                                              isQueueLocked
+                                                  ? FlutterRemix.lock_line
+                                                  : FlutterRemix
+                                                        .lock_unlock_line,
+                                            ),
+                                            tooltip: isQueueLocked
+                                                ? 'Unlock Queue'
+                                                : 'Lock Queue',
+                                          ),
 
-                                      AnimatedSize(
-                                        duration: NixDurations.short,
-                                        curve: NixCurves.bouncing,
-                                        child: _showScrollButton
-                                            ? Padding(
-                                                padding: const EdgeInsets.only(
-                                                  left: 8.0,
-                                                ),
-                                                child: IconButton(
-                                                  alignment: Alignment.center,
-                                                  onPressed:
-                                                      _scrollToCurrentTrack,
-                                                  icon: Icon(
-                                                    _isPlayerAbove
-                                                        ? FlutterRemix
-                                                              .arrow_up_line
-                                                        : FlutterRemix
-                                                              .arrow_down_line,
-                                                  ),
-                                                  tooltip: 'Scroll to playing',
-                                                ),
-                                              )
-                                            : const SizedBox.shrink(),
+                                          AnimatedSize(
+                                            duration: NixDurations.short,
+                                            curve: NixCurves.bouncing,
+                                            child: _showScrollButton
+                                                ? Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                          left: 8.0,
+                                                        ),
+                                                    child: IconButton(
+                                                      alignment:
+                                                          Alignment.center,
+                                                      onPressed:
+                                                          _scrollToCurrentTrack,
+                                                      icon: Icon(
+                                                        _isPlayerAbove
+                                                            ? FlutterRemix
+                                                                  .arrow_up_line
+                                                            : FlutterRemix
+                                                                  .arrow_down_line,
+                                                      ),
+                                                      tooltip:
+                                                          'Scroll to playing',
+                                                    ),
+                                                  )
+                                                : const SizedBox.shrink(),
+                                          ),
+                                          IconButton(
+                                            onPressed: () =>
+                                                widget.onClose?.call(),
+                                            icon: const Icon(
+                                              FlutterRemix.arrow_down_s_line,
+                                            ),
+                                            tooltip: 'Close Queue',
+                                          ),
+                                        ],
                                       ),
-                                      IconButton(
-                                        onPressed: () => widget.onClose?.call(),
-                                        icon: const Icon(
-                                          FlutterRemix.arrow_down_s_line,
-                                        ),
-                                        tooltip: 'Close Queue',
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

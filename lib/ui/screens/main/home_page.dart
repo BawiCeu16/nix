@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
@@ -59,7 +60,21 @@ class _HomePageState extends State<HomePage> {
               child: SafeArea(
                 bottom: false,
                 top: false,
-                child: CustomScrollView(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final bool isCompact =
+                        PaddingController.isCompactHeight(context);
+                    final double carouselTextExtra = math.max(
+                      0.0,
+                      MediaQuery.textScalerOf(context).scale(32.0) - 32.0,
+                    );
+                    final double contentInset =
+                        PaddingController.centeredHorizontalInset(
+                          availableWidth: constraints.maxWidth,
+                          maxContentWidth: 1120.0,
+                          minPadding: 12.0,
+                        );
+                    return CustomScrollView(
                   scrollCacheExtent: const .pixels(600.0),
                   physics: const AlwaysScrollableScrollPhysics(
                     parent: BouncingScrollPhysics(),
@@ -82,9 +97,14 @@ class _HomePageState extends State<HomePage> {
                       pinned: false,
                       floating: false,
                       snap: false,
-                      expandedHeight: 120,
+                      expandedHeight: isCompact ? 76.0 : 120.0,
                       flexibleSpace: FlexibleSpaceBar(
-                        titlePadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                        titlePadding: EdgeInsets.fromLTRB(
+                          contentInset + 8.0,
+                          0,
+                          contentInset + 8.0,
+                          isCompact ? 10.0 : 16.0,
+                        ),
                         title: Text(
                           'Home',
                           style: Theme.of(context).textTheme.headlineMedium
@@ -101,12 +121,12 @@ class _HomePageState extends State<HomePage> {
                         // ── Recently Played ──
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12.0,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: contentInset,
                             ),
                             child: NixSectionHeader(
                               title: 'Recently Played',
-                              topPadding: 12,
+                              topPadding: isCompact ? 6 : 12,
                               onShowAll: () =>
                                   _controller.openRecentlyListened(context),
                             ),
@@ -116,20 +136,20 @@ class _HomePageState extends State<HomePage> {
                           selector: (_, p) => p.recentlyPlayed.tracks,
                           builder: (context, tracks, _) {
                             if (tracks.isEmpty) {
-                              return const SliverToBoxAdapter(
+                              return SliverToBoxAdapter(
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(
-                                    horizontal: 24.0,
+                                    horizontal: contentInset + 12.0,
                                     vertical: 12.0,
                                   ),
-                                  child: Text('No recents yet'),
+                                  child: const Text('No recents yet'),
                                 ),
                               );
                             }
                             final recentTracks = tracks.take(10).toList();
                             return SliverToBoxAdapter(
                               child: SizedBox(
-                                height: 215,
+                                height: 215 + carouselTextExtra,
 
                                 child: ListView.builder(
                                   scrollDirection: Axis.horizontal,
@@ -142,6 +162,7 @@ class _HomePageState extends State<HomePage> {
                                           PaddingController.getHorizontalListPadding(
                                             index: index,
                                             length: recentTracks.length,
+                                            outer: contentInset,
                                           ),
                                       child: SizedBox(
                                         width: 161.0,
@@ -166,12 +187,12 @@ class _HomePageState extends State<HomePage> {
                         // ── Albums ──
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12.0,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: contentInset,
                             ),
                             child: NixSectionHeader(
                               title: 'Albums',
-                              topPadding: 32,
+                              topPadding: isCompact ? 20 : 32,
                               onShowAll: () => _controller.openAlbums(context),
                             ),
                           ),
@@ -180,13 +201,13 @@ class _HomePageState extends State<HomePage> {
                           selector: (_, p) => p.albums,
                           builder: (context, albums, _) {
                             if (albums.isEmpty) {
-                              return const SliverToBoxAdapter(
+                              return SliverToBoxAdapter(
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(
-                                    horizontal: 24.0,
+                                    horizontal: contentInset + 12.0,
                                     vertical: 12.0,
                                   ),
-                                  child: Text('No albums found.'),
+                                  child: const Text('No albums found.'),
                                 ),
                               );
                             }
@@ -196,7 +217,7 @@ class _HomePageState extends State<HomePage> {
                             final recentAlbums = albums.take(10).toList();
                             return SliverToBoxAdapter(
                               child: SizedBox(
-                                height: 213,
+                                height: 213 + carouselTextExtra,
                                 child: ListView.builder(
                                   scrollDirection: Axis.horizontal,
                                   physics: const BouncingScrollPhysics(),
@@ -210,6 +231,7 @@ class _HomePageState extends State<HomePage> {
                                           PaddingController.getHorizontalListPadding(
                                             index: index,
                                             length: recentAlbums.length,
+                                            outer: contentInset,
                                           ),
                                       child: SizedBox(
                                         width: 160.0,
@@ -236,12 +258,12 @@ class _HomePageState extends State<HomePage> {
                         // ── Songs ──
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12.0,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: contentInset,
                             ),
                             child: NixSectionHeader(
                               title: 'Songs',
-                              topPadding: 32,
+                              topPadding: isCompact ? 20 : 32,
                               onShowAll: () =>
                                   _controller.openAllSongs(context),
                             ),
@@ -274,8 +296,8 @@ class _HomePageState extends State<HomePage> {
                             }
                             final previewTracks = tracks.take(6).toList();
                             return SliverPadding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12.0,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: contentInset,
                               ),
                               sliver: SliverList.builder(
                                 itemCount: previewTracks.length,
@@ -298,6 +320,8 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const NixBottomSpacer.sliver(),
                   ],
+                );
+                  },
                 ),
               ),
             ),
