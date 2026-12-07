@@ -485,14 +485,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
-  m3e_seekbar:
-    dependency: "direct main"
-    description:
-      name: m3e_seekbar
-      sha256: dd2cf8f3f0536242128a2193a607f6296dd5b0e0b7e8c521ed10067156da0765
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.1"
   m3e_segmented_list:
     dependency: "direct main"
     description:
@@ -565,6 +557,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
+  nix_design:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: main
+      resolved-ref: "430cb9c0a017621e48941441889a48b9562c577f"
+      url: "https://github.com/BawiCeu16/nix_design.git"
+    source: git
+    version: "0.0.1"
   objective_c:
     dependency: transitive
     description:
@@ -1059,5 +1060,5 @@ packages:
     source: hosted
     version: "3.1.4"
 sdks:
-  dart: ">=3.12.2 <4.0.0"
+  dart: ">=3.13.4 <4.0.0"
   flutter: ">=3.47.0"

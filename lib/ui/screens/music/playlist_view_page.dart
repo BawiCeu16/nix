@@ -54,36 +54,7 @@ class _PlaylistViewPageState extends State<PlaylistViewPage> {
       builder: (context, _) {
         return Scaffold(
           backgroundColor: colorScheme.surfaceContainer,
-          body: NestedScrollView(
-            floatHeaderSlivers: true,
-            headerSliverBuilder: (context, innerBoxIsScrolled) {
-              return [
-                SliverAppBar(
-                  title: Text(widget.playlistName),
-                  backgroundColor: colorScheme.surfaceContainer,
-                  scrolledUnderElevation: 0,
-                  centerTitle: true,
-                  // 1. Allow the app bar to hide completely off-screen
-                  pinned: false,
-                  // 2. Make it reappear immediately when scrolling back up
-                  floating: true,
-                  // 3. (Optional) Snaps the bar fully open/closed without stuttering
-                  snap: true,
-                  forceElevated: innerBoxIsScrolled,
-                  actions: [
-                    IconButton(
-                      icon: const Icon(FlutterRemix.edit_line),
-                      onPressed: () => PlaylistDialogs.showPlaylistActionDialog(
-                        context,
-                        initialName: widget.playlistName,
-                        playlistId: widget.playlistId,
-                      ),
-                    ),
-                  ],
-                ),
-              ];
-            },
-            body: Consumer<MusicProvider>(
+          body: Consumer<MusicProvider>(
             builder: (context, music, child) {
               Playlist? pl;
               bool isSystemPlaylist = false;
@@ -118,111 +89,353 @@ class _PlaylistViewPageState extends State<PlaylistViewPage> {
                 );
               }
 
-              return NixScrollbar(
-                child: ReorderableListView.builder(
-                  scrollCacheExtent: const .pixels(600.0),
-                  buildDefaultDragHandles: !isSystemPlaylist,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: tracks.length + 2,
-                  onReorderItem: (oldIndex, newIndex) {
-                    if (isSystemPlaylist || pl == null) return;
-                    _controller.reorderPlaylistTracks(
-                      context: context,
-                      playlistId: pl.id,
-                      oldIndex: oldIndex,
-                      newIndex: newIndex,
-                      totalTracksCount: tracks.length,
-                    );
-                  },
-                  proxyDecorator: (child, index, animation) =>
-                      Material(color: Colors.transparent, child: child),
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return Column(
-                        key: const ValueKey('header'),
-                        children: [
-                          NixPageHeader(
-                            title: pl!.name,
-                            subtitle: "${tracks.length} Tracks",
-                            customArtwork: NixPlaylistCover(
-                              playlist: pl,
-                              size: 300,
-                              radius: 24,
-                            ),
-                            actionRow: NixActionRow(
-                              onShuffle: () =>
-                                  _controller.shufflePlaylist(context, pl!),
-                              onPlay: () =>
-                                  _controller.playPlaylist(context, pl!),
-                            ),
-                          ),
-                        ],
-                      );
-                    }
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool isWide = constraints.maxWidth >= 600;
 
-                    if (index == tracks.length + 1) {
-                      return const NixBottomSpacer(key: ValueKey('padding'));
-                    }
-
-                    final trackIndex = index - 1;
-                    final track = tracks[trackIndex];
-                    final isFirst = trackIndex == 0;
-                    final isLast = trackIndex == tracks.length - 1;
-
-                    final Widget tile = M3ETrackTile(
-                      track: track,
-                      playlistContext: tracks,
-                      isFirst: isFirst,
-                      isLast: isLast,
-                      index: trackIndex,
-                      totalCount: tracks.length,
-                    );
-
-                    if (!isSystemPlaylist) {
-                      return Dismissible(
-                        key: ValueKey('${pl!.id}_${track.id}'),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          margin: EdgeInsets.only(bottom: isLast ? 0.0 : 2.5),
-                          padding: const EdgeInsets.only(right: 24),
-                          alignment: Alignment.centerRight,
-                          decoration: BoxDecoration(
-                            color: colorScheme.errorContainer,
-                            borderRadius: calculateSegmentedItemRadius(
-                              position: calculateSegmentedItemPosition(
-                                trackIndex,
-                                tracks.length,
+                  if (!isWide) {
+                    return NestedScrollView(
+                      floatHeaderSlivers: true,
+                      headerSliverBuilder: (context, innerBoxIsScrolled) {
+                        return [
+                          SliverAppBar(
+                            title: Text(widget.playlistName),
+                            backgroundColor: colorScheme.surfaceContainer,
+                            scrolledUnderElevation: 0,
+                            centerTitle: true,
+                            pinned: false,
+                            floating: true,
+                            snap: true,
+                            forceElevated: innerBoxIsScrolled,
+                            actions: [
+                              IconButton(
+                                icon: const Icon(FlutterRemix.edit_line),
+                                onPressed: () =>
+                                    PlaylistDialogs.showPlaylistActionDialog(
+                                      context,
+                                      initialName: widget.playlistName,
+                                      playlistId: widget.playlistId,
+                                    ),
                               ),
-                              outerRadius: 16.0,
-                              innerRadius: 5.0,
+                            ],
+                          ),
+                        ];
+                      },
+                      body: NixScrollbar(
+                        child: ReorderableListView.builder(
+                          scrollCacheExtent: const .pixels(600.0),
+                          buildDefaultDragHandles: !isSystemPlaylist,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: tracks.length + 2,
+                          onReorderItem: (oldIndex, newIndex) {
+                            if (isSystemPlaylist || pl == null) {
+                              return;
+                            }
+                            if (oldIndex < 1 || oldIndex > tracks.length) {
+                              return;
+                            }
+                            final bool isDownward = oldIndex < newIndex;
+                            _controller.reorderPlaylistTracks(
+                              context: context,
+                              playlistId: pl.id,
+                              oldIndex: oldIndex,
+                              newIndex: isDownward ? newIndex + 1 : newIndex,
+                              totalTracksCount: isDownward
+                                  ? tracks.length + 1
+                                  : tracks.length,
+                            );
+                          },
+                          proxyDecorator: (child, index, animation) =>
+                              Material(color: Colors.transparent, child: child),
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return Column(
+                                key: const ValueKey('header'),
+                                children: [
+                                  NixPageHeader(
+                                    title: pl!.name,
+                                    subtitle: "${tracks.length} Tracks",
+                                    customArtwork: NixPlaylistCover(
+                                      playlist: pl,
+                                      size: 300,
+                                      radius: 24,
+                                    ),
+                                    actionRow: NixActionRow(
+                                      playLabel: "Play",
+                                      onShuffle: () => _controller
+                                          .shufflePlaylist(context, pl!),
+                                      onPlay: () => _controller.playPlaylist(
+                                        context,
+                                        pl!,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }
+
+                            if (index == tracks.length + 1) {
+                              return const NixBottomSpacer(
+                                key: ValueKey('padding'),
+                              );
+                            }
+
+                            final trackIndex = index - 1;
+                            final track = tracks[trackIndex];
+                            final isFirst = trackIndex == 0;
+                            final isLast = trackIndex == tracks.length - 1;
+
+                            final Widget tile = M3ETrackTile(
+                              track: track,
+                              playlistContext: tracks,
+                              isFirst: isFirst,
+                              isLast: isLast,
+                              index: trackIndex,
+                              totalCount: tracks.length,
+                            );
+
+                            if (!isSystemPlaylist) {
+                              return Dismissible(
+                                key: ValueKey('${pl!.id}_${track.id}'),
+                                direction: DismissDirection.endToStart,
+                                background: Container(
+                                  margin: EdgeInsets.only(
+                                    bottom: isLast ? 0.0 : 2.5,
+                                  ),
+                                  padding: const EdgeInsets.only(right: 24),
+                                  alignment: Alignment.centerRight,
+                                  decoration: BoxDecoration(
+                                    color: colorScheme.errorContainer,
+                                    borderRadius: calculateSegmentedItemRadius(
+                                      position: calculateSegmentedItemPosition(
+                                        trackIndex,
+                                        tracks.length,
+                                      ),
+                                      outerRadius: 16.0,
+                                      innerRadius: 5.0,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    FlutterRemix.delete_bin_line,
+                                    color: colorScheme.onErrorContainer,
+                                  ),
+                                ),
+                                onDismissed: (_) =>
+                                    _controller.removeTrackFromPlaylist(
+                                      context: context,
+                                      playlistId: pl!.id,
+                                      track: track,
+                                    ),
+                                child: tile,
+                              );
+                            }
+
+                            return Container(
+                              key: ValueKey('track_${track.id}'),
+                              child: tile,
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  }
+
+                  // 2-column landscape split view (>= 600px)
+                  final double leftWidth = (constraints.maxWidth * 0.38).clamp(
+                    260.0,
+                    320.0,
+                  );
+                  final double artworkSize = (constraints.maxHeight * 0.45)
+                      .clamp(120.0, 200.0);
+
+                  return SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Left Column: Artwork, Info, Actions
+                        SizedBox(
+                          width: leftWidth,
+                          height: double.infinity,
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const BackButton(),
+                                    IconButton(
+                                      icon: const Icon(FlutterRemix.edit_line),
+                                      onPressed: () =>
+                                          PlaylistDialogs.showPlaylistActionDialog(
+                                            context,
+                                            initialName: widget.playlistName,
+                                            playlistId: widget.playlistId,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                                NixPageHeader(
+                                  title: pl!.name,
+                                  subtitle: "${tracks.length} Tracks",
+                                  customArtwork: NixPlaylistCover(
+                                    playlist: pl,
+                                    size: artworkSize,
+                                    radius: 20,
+                                  ),
+                                  artworkSize: artworkSize,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  actionRow: NixActionRow(
+                                    playLabel: "Play",
+                                    onShuffle: () => _controller
+                                        .shufflePlaylist(context, pl!),
+                                    onPlay: () =>
+                                        _controller.playPlaylist(context, pl!),
+                                  ),
+                                ),
+                                const NixBottomSpacer(),
+                              ],
                             ),
                           ),
-                          child: Icon(
-                            FlutterRemix.delete_bin_line,
-                            color: colorScheme.onErrorContainer,
+                        ),
+
+                        // Vertical divider between columns
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.3,
                           ),
                         ),
-                        onDismissed: (_) => _controller.removeTrackFromPlaylist(
-                          context: context,
-                          playlistId: pl!.id,
-                          track: track,
-                        ),
-                        child: tile,
-                      );
-                    }
 
-                    return Container(
-                      key: ValueKey('track_${track.id}'),
-                      child: tile,
-                    );
-                  },
-                ),
+                        // Right Column: Reorderable Tracklist
+                        Expanded(
+                          child: tracks.isEmpty
+                              ? const Center(
+                                  child: NixEmptyState(
+                                    icon: FlutterRemix.music_2_line,
+                                    title: "No tracks here yet",
+                                  ),
+                                )
+                              : NixScrollbar(
+                                  child: ReorderableListView.builder(
+                                    scrollCacheExtent: const .pixels(600.0),
+                                    buildDefaultDragHandles: !isSystemPlaylist,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    physics: const BouncingScrollPhysics(),
+                                    itemCount: tracks.length,
+                                    footer: const NixBottomSpacer(
+                                      key: ValueKey('padding'),
+                                    ),
+                                    onReorderItem: (oldIndex, newIndex) {
+                                      if (isSystemPlaylist || pl == null) {
+                                        return;
+                                      }
+                                      final bool isDownward =
+                                          oldIndex < newIndex;
+                                      _controller.reorderPlaylistTracks(
+                                        context: context,
+                                        playlistId: pl.id,
+                                        oldIndex: oldIndex + 1,
+                                        newIndex: isDownward
+                                            ? newIndex + 2
+                                            : newIndex + 1,
+                                        totalTracksCount: isDownward
+                                            ? tracks.length + 1
+                                            : tracks.length,
+                                      );
+                                    },
+                                    proxyDecorator: (child, index, animation) =>
+                                        Material(
+                                          color: Colors.transparent,
+                                          child: child,
+                                        ),
+                                    itemBuilder: (context, trackIndex) {
+                                      final track = tracks[trackIndex];
+                                      final isFirst = trackIndex == 0;
+                                      final isLast =
+                                          trackIndex == tracks.length - 1;
+
+                                      final Widget tile = M3ETrackTile(
+                                        track: track,
+                                        playlistContext: tracks,
+                                        isFirst: isFirst,
+                                        isLast: isLast,
+                                        index: trackIndex,
+                                        totalCount: tracks.length,
+                                      );
+
+                                      if (!isSystemPlaylist) {
+                                        return Dismissible(
+                                          key: ValueKey(
+                                            '${pl!.id}_${track.id}',
+                                          ),
+                                          direction:
+                                              DismissDirection.endToStart,
+                                          background: Container(
+                                            margin: EdgeInsets.only(
+                                              bottom: isLast ? 0.0 : 2.5,
+                                            ),
+                                            padding: const EdgeInsets.only(
+                                              right: 24,
+                                            ),
+                                            alignment: Alignment.centerRight,
+                                            decoration: BoxDecoration(
+                                              color: colorScheme.errorContainer,
+                                              borderRadius:
+                                                  calculateSegmentedItemRadius(
+                                                    position:
+                                                        calculateSegmentedItemPosition(
+                                                          trackIndex,
+                                                          tracks.length,
+                                                        ),
+                                                    outerRadius: 16.0,
+                                                    innerRadius: 5.0,
+                                                  ),
+                                            ),
+                                            child: Icon(
+                                              FlutterRemix.delete_bin_line,
+                                              color:
+                                                  colorScheme.onErrorContainer,
+                                            ),
+                                          ),
+                                          onDismissed: (_) => _controller
+                                              .removeTrackFromPlaylist(
+                                                context: context,
+                                                playlistId: pl!.id,
+                                                track: track,
+                                              ),
+                                          child: tile,
+                                        );
+                                      }
+
+                                      return Container(
+                                        key: ValueKey('track_${track.id}'),
+                                        child: tile,
+                                      );
+                                    },
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               );
             },
           ),
-        ),
-      );
+        );
       },
     );
   }

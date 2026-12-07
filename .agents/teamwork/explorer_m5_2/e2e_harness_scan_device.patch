@@ -1,0 +1,9 @@
+--- test/e2e/e2e_test_harness.dart
++++ test/e2e/e2e_test_harness.dart
+@@ -230,4 +230,7 @@
+   @override
+   List<Playlist> get playlists => _customPlaylists ?? super.playlists;
++
++  @override
++  Future<void> scanDevice({List<String>? customFolders}) async {}
+ }

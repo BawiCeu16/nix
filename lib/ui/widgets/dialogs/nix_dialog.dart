@@ -65,94 +65,158 @@ class NixDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final mediaQuery = MediaQuery.of(context);
+    final isLandscape =
+        mediaQuery.size.width > mediaQuery.size.height ||
+        mediaQuery.size.height < 500;
+
+    // Available vertical height subtracting software keyboard insets
+    final double availableHeight =
+        (mediaQuery.size.height - mediaQuery.viewInsets.bottom)
+            .clamp(0.0, double.infinity);
+    final bool isKeyboardActive = mediaQuery.viewInsets.bottom > 0;
+    final bool isConstrained = isLandscape && (availableHeight < 240);
+
+    // Responsive artwork size and margins for tight landscape keyboard bounds
+    final double artSize = isConstrained
+        ? 36.0
+        : (isLandscape ? 48.0 : 68.0);
+
+    final double verticalMargin = isKeyboardActive
+        ? (availableHeight < 150 ? 4.0 : 8.0)
+        : 16.0;
+    final double horizontalMargin = isConstrained ? 16.0 : 24.0;
+
+    final double targetMaxHeight = isKeyboardActive
+        ? (availableHeight - (verticalMargin * 2))
+        : (mediaQuery.size.height * 0.85);
+    final double maxDialogHeight = targetMaxHeight.clamp(
+      isKeyboardActive ? 0.0 : 240.0,
+      700.0,
+    );
 
     return PopScope(
       canPop: true,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
       },
-      child: Center(
-        child: RepaintBoundary(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Material(
-              color: colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(28),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (title != null) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-                      child: Row(
-                        children: [
-                          if (trackId != null) ...[
-                            SizedBox(
-                              width: 68,
-                              height: 68,
-                              child: NixArtwork(
-                                id: trackId!,
-                                type: ArtworkType.AUDIO,
-                                borderRadius: BorderRadius.circular(16),
-                                width: 68,
-                                height: 68,
-                                quality: NixArtworkQuality
-                                    .medium, // Dialog headers need crisp art
-                              ),
+      child: SafeArea(
+        child: AnimatedPadding(
+          padding: mediaQuery.viewInsets,
+          duration: NixDurations.short,
+          curve: NixCurves.expressiveDecelerated,
+          child: Center(
+            child: RepaintBoundary(
+              child: Container(
+                margin: EdgeInsets.symmetric(
+                  horizontal: horizontalMargin,
+                  vertical: verticalMargin,
+                ),
+                constraints: BoxConstraints(
+                  maxWidth: 400,
+                  maxHeight: maxDialogHeight,
+                ),
+                child: Material(
+                  color: colorScheme.surfaceContainer,
+                  borderRadius: BorderRadius.circular(28),
+                  clipBehavior: Clip.antiAlias,
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (title != null) ...[
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              16,
+                              isConstrained ? 8 : 16,
+                              16,
+                              isConstrained ? 6 : 12,
                             ),
-                            const SizedBox(width: 16),
-                          ],
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: titleAlignment,
+                            child: Row(
                               children: [
-                                Text(
-                                  title!,
-                                  textAlign:
-                                      titleAlignment ==
-                                          CrossAxisAlignment.center
-                                      ? TextAlign.center
-                                      : TextAlign.start,
-                                  style: textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w500,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                if (subtitle != null)
-                                  Text(
-                                    subtitle!,
-                                    textAlign:
-                                        titleAlignment ==
-                                            CrossAxisAlignment.center
-                                        ? TextAlign.center
-                                        : TextAlign.start,
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
+                                if (trackId != null) ...[
+                                  SizedBox(
+                                    width: artSize,
+                                    height: artSize,
+                                    child: NixArtwork(
+                                      id: trackId!,
+                                      type: ArtworkType.AUDIO,
+                                      borderRadius: BorderRadius.circular(
+                                        isConstrained
+                                            ? 8
+                                            : (isLandscape ? 12 : 16),
+                                      ),
+                                      width: artSize,
+                                      height: artSize,
+                                      quality: NixArtworkQuality.medium,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
+                                  SizedBox(width: isConstrained ? 10 : 16),
+                                ],
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: titleAlignment,
+                                    children: [
+                                      Text(
+                                        title!,
+                                        textAlign:
+                                            titleAlignment ==
+                                                    CrossAxisAlignment.center
+                                                ? TextAlign.center
+                                                : TextAlign.start,
+                                        style: (isConstrained
+                                                ? textTheme.titleMedium
+                                                : textTheme.titleLarge)
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w500,
+                                          color: colorScheme.onSurface,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      if (subtitle != null)
+                                        Text(
+                                          subtitle!,
+                                          textAlign:
+                                              titleAlignment ==
+                                                      CrossAxisAlignment.center
+                                                  ? TextAlign.center
+                                                  : TextAlign.start,
+                                          style: (isConstrained
+                                                  ? textTheme.bodySmall
+                                                  : textTheme.bodyMedium)
+                                              ?.copyWith(
+                                            color: colorScheme.onSurfaceVariant,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                  ],
-                  Flexible(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: children,
-                      ),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            12,
+                            title != null ? 0 : (isConstrained ? 8 : 12),
+                            12,
+                            isConstrained ? 8 : 12,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: children,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),

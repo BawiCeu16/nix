@@ -36,6 +36,8 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
   Widget build(BuildContext context) {
     final settingsParams = context.watch<SettingsProvider>();
     final colorScheme = Theme.of(context).colorScheme;
+    final double dropdownMaxHeight =
+        (MediaQuery.sizeOf(context).height * 0.42).clamp(160.0, 350.0);
 
     return ListenableBuilder(
       listenable: _controller,
@@ -363,7 +365,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                               ),
                               dropdownStyle: dd.M3EDropdownStyle(
                                 elevation: 0.0,
-                                maxHeight: 350.0,
+                                maxHeight: dropdownMaxHeight,
                                 marginTop: 6.0,
                                 containerRadius: 16.0,
                                 expandDirection: dd.ExpandDirection.auto,

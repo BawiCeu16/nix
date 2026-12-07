@@ -1,0 +1,12 @@
+--- test/e2e/tier3_cross_feature_test.dart
++++ test/e2e/tier3_cross_feature_test.dart
+@@ -196,7 +196,9 @@
+       expect(find.text(mockTracks.first.title), findsWidgets);
+       tester.expectNoOverflow();
+
++      await tester.ensureVisible(find.text('CLOSE'));
+       await tester.tap(find.text('CLOSE'));
+       await tester.pumpAndSettle();
++      expect(find.text('CLOSE'), findsNothing);
+       tester.expectNoOverflow();
+     });

@@ -36,6 +36,8 @@ class _LibrarySettingsPageState extends State<LibrarySettingsPage> {
     final settings = context.watch<SettingsProvider>();
     final music = context.read<MusicProvider>();
     final colorScheme = Theme.of(context).colorScheme;
+    final double dropdownMaxHeight =
+        (MediaQuery.sizeOf(context).height * 0.42).clamp(160.0, 350.0);
 
     return ListenableBuilder(
       listenable: _controller,
@@ -129,7 +131,7 @@ class _LibrarySettingsPageState extends State<LibrarySettingsPage> {
                         ),
                         dropdownStyle: M3EDropdownStyle(
                           elevation: 0.0,
-                          maxHeight: 350.0,
+                          maxHeight: dropdownMaxHeight,
                           marginTop: 6.0,
                           containerRadius: 16.0,
                           expandDirection: ExpandDirection.auto,
@@ -276,7 +278,7 @@ class _LibrarySettingsPageState extends State<LibrarySettingsPage> {
                   ),
                   dropdownStyle: M3EDropdownStyle(
                     elevation: 0.0,
-                    maxHeight: 350.0,
+                    maxHeight: dropdownMaxHeight,
                     marginTop: 6.0,
                     containerRadius: 16.0,
                     expandDirection: ExpandDirection.auto,
@@ -402,7 +404,7 @@ class _LibrarySettingsPageState extends State<LibrarySettingsPage> {
                   ),
                   dropdownStyle: M3EDropdownStyle(
                     elevation: 0.0,
-                    maxHeight: 350.0,
+                    maxHeight: dropdownMaxHeight,
                     marginTop: 6.0,
                     containerRadius: 16.0,
                     expandDirection: ExpandDirection.auto,

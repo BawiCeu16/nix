@@ -22,10 +22,15 @@ import 'package:nix/ui/miniplayer/models/animation_data.dart';
 class NowPlaying extends StatefulWidget {
   final AnimationController animation;
   final double bottomInset;
+  final double? navBarHeight;
+  final double? navRailWidth;
+
   const NowPlaying({
     super.key,
     required this.animation,
     required this.bottomInset,
+    this.navBarHeight,
+    this.navRailWidth,
   });
 
   @override
@@ -42,14 +47,37 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
       ..init(vsync: this, sheetAnimation: widget.animation, context: context);
   }
 
+  void _syncDimensions() {
+    final media = MediaQuery.of(context);
+    final bool isLandscape = media.size.width > media.size.height;
+    final double effectiveNavBarHeight =
+        widget.navBarHeight ?? (isLandscape ? 0.0 : 80.0);
+    final double effectiveNavRailWidth =
+        widget.navRailWidth ?? (isLandscape ? 80.0 : 0.0);
+
+    _controller.updateDimensions(
+      screenSize: media.size,
+      topInset: media.padding.top,
+      bottomInset: widget.bottomInset,
+      navBarHeight: effectiveNavBarHeight,
+      navRailWidth: effectiveNavRailWidth,
+    );
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller.updateDimensions(
-      screenSize: MediaQuery.of(context).size,
-      topInset: MediaQuery.of(context).padding.top,
-      bottomInset: widget.bottomInset,
-    );
+    _syncDimensions();
+  }
+
+  @override
+  void didUpdateWidget(NowPlaying oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bottomInset != widget.bottomInset ||
+        oldWidget.navBarHeight != widget.navBarHeight ||
+        oldWidget.navRailWidth != widget.navRailWidth) {
+      _syncDimensions();
+    }
   }
 
   @override
@@ -70,6 +98,8 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
     final Color onSecondary = Theme.of(
       context,
     ).colorScheme.onSecondaryContainer;
+    final Size screenSize = MediaQuery.of(context).size;
+    final bool isLandscape = screenSize.width > screenSize.height;
 
     return ListenableBuilder(
       listenable: _controller,
@@ -104,9 +134,10 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                   widget.animation.value,
                 );
 
-                return Stack(
-                  children: [
-                    // Background component of the player
+                if (!isLandscape || data.clampedProgress <= 0.0) {
+                  return Stack(
+                    children: [
+                      // Background component of the player
                     Align(
                       alignment: Alignment.bottomCenter,
                       child: Transform.translate(
@@ -533,9 +564,251 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                     ),
                   ],
                 );
-              },
-            ),
+              }
+
+              // Branch B: 2-Column Expanded NowPlaying in Landscape
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: Container(
+                      color: Theme.of(context).colorScheme.surface,
+                    ),
+                  ),
+                  SafeArea(
+                    top: true,
+                    bottom: true,
+                    left: true,
+                    right: true,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 44,
+                          child: Center(
+                            child: TrackImage(
+                              sAnim: _controller.sAnim,
+                              sMaxOffset: _controller.sMaxOffset,
+                              siParallax: _controller.siParallax,
+                              bounceUp: _controller.bounceUp,
+                              maxOffset: _controller.maxOffset,
+                              topInset: _controller.topInset,
+                              bounceDown: _controller.bounceDown,
+                              screenSize: _controller.screenSize,
+                              data: data,
+                              lyricsAnim: _controller.lyricsAnim,
+                              isLandscape: true,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 56,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16.0,
+                              vertical: 8.0,
+                            ),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                return SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: constraints.maxHeight,
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceEvenly,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        TopBar(
+                                          topRowOpacity: data.topRowOpacity > 0
+                                              ? data.topRowOpacity
+                                              : 1.0,
+                                          bounceProgressValue: 1.0,
+                                          onSecondary: onSecondary,
+                                          onSnapToMini: () =>
+                                              _controller.snapToMini(context),
+                                          isLandscape: true,
+                                        ),
+                                        TrackInfo(
+                                          sAnim: _controller.sAnim,
+                                          sMaxOffset: _controller.sMaxOffset,
+                                          stParallax: _controller.stParallax,
+                                          maxOffset: _controller.maxOffset,
+                                          topInset: _controller.topInset,
+                                          bounceUp: _controller.bounceUp,
+                                          bounceDown: _controller.bounceDown,
+                                          screenSize: _controller.screenSize,
+                                          data: data,
+                                          lyricsAnim: _controller.lyricsAnim,
+                                          onToggleLyrics:
+                                              _controller.toggleLyrics,
+                                          isLandscape: true,
+                                        ),
+                                        PlayerControls(
+                                          maxOffset: _controller.maxOffset,
+                                          topInset: _controller.topInset,
+                                          bounceUp: _controller.bounceUp,
+                                          bounceDown: _controller.bounceDown,
+                                          onSecondary: onSecondary,
+                                          screenSize: _controller.screenSize,
+                                          onTogglePlay: () =>
+                                              _controller.togglePlay(context),
+                                          playPauseAnim:
+                                              _controller.playPauseAnim,
+                                          data: data,
+                                          lyricsAnim: _controller.lyricsAnim,
+                                          onNext: () =>
+                                              _controller.snapToNext(context),
+                                          onPrevious: () =>
+                                              _controller.snapToPrev(context),
+                                          isLandscape: true,
+                                        ),
+                                        _buildLandscapeActionRow(
+                                          context,
+                                          onSecondary,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Queue view
+                  QueueView(
+                    queueProgressValue: data.queueProgress,
+                    maxOffset: _controller.maxOffset,
+                    topInset: _controller.topInset,
+                    controller: _controller.queueScrollController,
+                    onReorderBegin: () {
+                      if (!_controller.isReordering) {
+                        _controller.isReordering = true;
+                      }
+                    },
+                    onReorderEnd: () {
+                      if (_controller.isReordering) {
+                        _controller.isReordering = false;
+                      }
+                    },
+                    onClose: () => _controller.snapToExpanded(context),
+                  ),
+                ],
+              );
+            },
           ),
+        ),
+      );
+    },
+  );
+}
+
+  Widget _buildLandscapeActionRow(BuildContext context, Color onSecondary) {
+    return Consumer<CurrentMusicProvider>(
+      builder: (context, music, _) {
+        return ValueListenableBuilder<Box<int>>(
+          valueListenable: Hive.box<int>(HiveKeys.favoritesBox).listenable(),
+          builder: (context, box, _) {
+            final track = music.currentTrack;
+            final isFavorite = track != null && box.containsKey(track.id);
+            final selectedIndices = <int>{
+              if (music.isShuffleEnabled) 0,
+              if (isFavorite) 1,
+              if (music.isRepeatEnabled) 2,
+            };
+
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                M3EToggleButtonGroup(
+                  type: M3EButtonGroupType.connected,
+                  style: M3EButtonStyle.tonal,
+                  size: M3EButtonSize.custom(height: 40),
+                  decoration: M3EToggleButtonDecoration.styleFrom(
+                    foregroundColor: onSecondary,
+                    checkedForegroundColor:
+                        Theme.of(context).colorScheme.primary,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainer
+                        .withValues(alpha: 1),
+                    checkedBackgroundColor:
+                        Theme.of(context).colorScheme.primaryContainer,
+                  ),
+                  selectedIndices: selectedIndices,
+                  onSelectedIndicesChanged: (newIndices) {
+                    if (newIndices.contains(0) != music.isShuffleEnabled) {
+                      music.toggleShuffle();
+                    }
+                    if (newIndices.contains(1) != isFavorite) {
+                      if (track != null) {
+                        music.customAction('favorite');
+                      }
+                    }
+                    if (newIndices.contains(2) != music.isRepeatEnabled) {
+                      music.toggleRepeat();
+                    }
+                  },
+                  actions: [
+                    M3EToggleButtonGroupAction(
+                      icon: const Icon(
+                        FlutterRemix.shuffle_line,
+                        size: 20.0,
+                      ),
+                      checkedIcon: Icon(
+                        FlutterRemix.shuffle_line,
+                        size: 20.0,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      tooltip: 'Shuffle',
+                    ),
+                    M3EToggleButtonGroupAction(
+                      icon: const Icon(
+                        FlutterRemix.heart_3_line,
+                        size: 20.0,
+                      ),
+                      checkedIcon: Icon(
+                        FlutterRemix.heart_3_fill,
+                        size: 20.0,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      tooltip: 'Favorite',
+                      width: 58,
+                    ),
+                    M3EToggleButtonGroupAction(
+                      icon: const Icon(
+                        FlutterRemix.repeat_2_line,
+                        size: 20.0,
+                      ),
+                      checkedIcon: Icon(
+                        music.isRepeatOne
+                            ? FlutterRemix.repeat_one_line
+                            : FlutterRemix.repeat_2_line,
+                        size: 20.0,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      tooltip: 'Repeat',
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 16),
+                IconButton(
+                  onPressed: () => _controller.snapToQueue(context),
+                  icon: const Icon(
+                    FlutterRemix.play_list_line,
+                    size: 24.0,
+                  ),
+                  color: onSecondary,
+                  tooltip: 'Queue',
+                ),
+              ],
+            );
+          },
         );
       },
     );

@@ -77,22 +77,15 @@ class _TrackTileState extends State<TrackTile> {
             '"${widget.track.title}" is already in queue. Want to move it after this track?';
         context.showInfoSnackBar(
           message,
-          trailing: TextButton(
-            onPressed: () {
-              currentMusic.moveTrackToPlayNext(widget.track);
+          actionLabel: 'MOVE',
+          onAction: () {
+            currentMusic.moveTrackToPlayNext(widget.track);
+            if (context.mounted) {
               context.showSuccessSnackBar(
                 'Moved "${widget.track.title}" to Play Next',
               );
-            },
-            child: Text(
-              'MOVE',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ),
+            }
+          },
         );
         break;
       case QueueResult.error:

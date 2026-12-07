@@ -22,6 +22,7 @@ class TrackInfo extends StatefulWidget {
   final PlayerAnimationData data;
   final Animation<double> lyricsAnim;
   final VoidCallback onToggleLyrics;
+  final bool isLandscape;
 
   const TrackInfo({
     super.key,
@@ -36,6 +37,7 @@ class TrackInfo extends StatefulWidget {
     required this.data,
     required this.lyricsAnim,
     required this.onToggleLyrics,
+    this.isLandscape = false,
   });
 
   @override
@@ -147,6 +149,27 @@ class _TrackInfoState extends State<TrackInfo> {
     final previousTrack = context.select<CurrentMusicProvider, Track?>(
       (p) => p.previousTrack,
     );
+
+    if (widget.isLandscape) {
+      return Material(
+        type: MaterialType.transparency,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([widget.sAnim, widget.lyricsAnim]),
+          builder: (context, child) {
+            final double sVal = widget.sAnim.value;
+            final double absSVal = sVal.abs().clamp(0.0, 1.0);
+            final double currentOpacity = (1.0 - absSVal).clamp(0.0, 1.0);
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+              child: Opacity(
+                opacity: currentOpacity,
+                child: _buildSingleTrackInfo(context, effectiveTrack),
+              ),
+            );
+          },
+        ),
+      );
+    }
 
     return Material(
       type: MaterialType.transparency,

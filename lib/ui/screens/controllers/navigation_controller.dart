@@ -20,7 +20,10 @@ class NavigationScreenController extends ChangeNotifier {
     GlobalKey<NavigatorState>(),
   ];
 
+  CurrentMusicProvider? _musicProvider;
   late final VoidCallback _playbackListener;
+  bool _isDisposed = false;
+  bool get isDisposed => _isDisposed;
 
   void init(TickerProvider vsync, BuildContext context) {
     animation = AnimationController(
@@ -32,24 +35,46 @@ class NavigationScreenController extends ChangeNotifier {
     );
 
     animation.addListener(() {
+      if (_isDisposed) return;
       final bool isOpen = animation.value > 0.01;
       if (isOpen != _isPlayerOpen) {
         _isPlayerOpen = isOpen;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          notifyListeners();
+          if (!_isDisposed) {
+            notifyListeners();
+          }
         });
       }
     });
 
-    final musicProvider = context.read<CurrentMusicProvider>();
-    _playbackListener = () => _onPlaybackChanged(musicProvider);
-    musicProvider.addListener(_playbackListener);
+    _musicProvider = context.read<CurrentMusicProvider>();
+    _playbackListener = () {
+      if (_musicProvider != null) {
+        _onPlaybackChanged(_musicProvider!);
+      }
+    };
+    _musicProvider!.addListener(_playbackListener);
+  }
+
+  void initController(TickerProvider vsync, BuildContext context) =>
+      init(vsync, context);
+
+  void didChangeDependencies(BuildContext context) {
+    if (_isDisposed) return;
+    final newProvider =
+        Provider.of<CurrentMusicProvider>(context, listen: false);
+    if (_musicProvider != newProvider) {
+      _musicProvider?.removeListener(_playbackListener);
+      _musicProvider = newProvider;
+      _musicProvider?.addListener(_playbackListener);
+    }
   }
 
   void _onPlaybackChanged(CurrentMusicProvider provider) {
+    if (_isDisposed) return;
     if (provider.currentTrack != null && animation.value < 0.0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (animation.value < 0.0) {
+        if (!_isDisposed && animation.value < 0.0) {
           animation.value = 0.0;
         }
       });
@@ -64,12 +89,15 @@ class NavigationScreenController extends ChangeNotifier {
   }
 
   void updateBottomInset(BuildContext context) {
+    if (_isDisposed) return;
     double? newBottom = MediaQuery.viewPaddingOf(context).bottom;
     if (newBottom == 0) newBottom = null;
     if (bottom != newBottom) {
       bottom = newBottom;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        notifyListeners();
+        if (!_isDisposed) {
+          notifyListeners();
+        }
       });
     }
   }
@@ -79,6 +107,7 @@ class NavigationScreenController extends ChangeNotifier {
     required BuildContext context,
     required WillPopProvider willPop,
   }) async {
+    if (_isDisposed || !context.mounted) return;
     debugPrint(
       "NavigationScreenController: handlePopInvoked. didPop: $didPop, handler isNull: ${willPop.handler == null}",
     );
@@ -133,8 +162,17 @@ class NavigationScreenController extends ChangeNotifier {
     );
   }
 
-  void disposeController(BuildContext context) {
-    context.read<CurrentMusicProvider>().removeListener(_playbackListener);
+  void disposeController([BuildContext? context]) {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    _musicProvider?.removeListener(_playbackListener);
+    _musicProvider = null;
     animation.dispose();
+  }
+
+  @override
+  void dispose() {
+    disposeController();
+    super.dispose();
   }
 }

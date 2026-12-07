@@ -12,6 +12,8 @@ class NixPageHeader extends StatelessWidget {
   final Widget? actionRow;
   final bool hideArtwork;
   final Widget? customArtwork;
+  final double? artworkSize;
+  final EdgeInsetsGeometry? padding;
 
   const NixPageHeader({
     super.key,
@@ -22,6 +24,8 @@ class NixPageHeader extends StatelessWidget {
     this.actionRow,
     this.hideArtwork = false,
     this.customArtwork,
+    this.artworkSize,
+    this.padding,
   });
 
   @override
@@ -30,19 +34,31 @@ class NixPageHeader extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final textTheme = theme.textTheme;
 
+    final mediaSize = MediaQuery.sizeOf(context);
+    final bool isCompact =
+        mediaSize.height < 500 ||
+        (mediaSize.width > mediaSize.height && mediaSize.width >= 600);
+
+    final double effectiveArtworkSize =
+        artworkSize ?? (isCompact ? 160.0 : 300.0);
+    final EdgeInsetsGeometry effectivePadding =
+        padding ??
+        EdgeInsets.symmetric(vertical: isCompact ? 12.0 : 24.0);
+    final double spacing = isCompact ? 10.0 : 24.0;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+      padding: effectivePadding,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           if (!hideArtwork) ...[
             SizedBox(
-              width: 300,
-              height: 300,
+              width: effectiveArtworkSize,
+              height: effectiveArtworkSize,
               child: customArtwork != null
                   ? Center(
-                      child: OverflowBox(
-                        maxWidth: 360,
-                        maxHeight: 300,
+                      child: FittedBox(
+                        fit: BoxFit.contain,
                         child: customArtwork,
                       ),
                     )
@@ -51,8 +67,8 @@ class NixPageHeader extends StatelessWidget {
                             id: trackId!,
                             type: ArtworkType.AUDIO,
                             fit: BoxFit.cover,
-                            width: 300,
-                            height: 300,
+                            width: effectiveArtworkSize,
+                            height: effectiveArtworkSize,
                             quality: NixArtworkQuality.high,
                           )
                         : Container(
@@ -62,29 +78,46 @@ class NixPageHeader extends StatelessWidget {
                             ),
                             child: Icon(
                               fallbackIcon,
-                              size: 80,
+                              size: effectiveArtworkSize * 0.35,
                               color: colorScheme.onSecondaryContainer,
                             ),
                           )),
             ),
-            const SizedBox(height: 24),
+            SizedBox(height: spacing),
           ],
           Text(
             title,
-            style: textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
+            style: (isCompact
+                    ? textTheme.titleLarge
+                    : textTheme.headlineSmall)
+                ?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: colorScheme.onSurface,
+                ),
             textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             subtitle,
             style: textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          if (actionRow != null) ...[const SizedBox(height: 24), actionRow!],
+          if (actionRow != null) ...[
+            SizedBox(height: spacing),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: 380,
+                child: actionRow!,
+              ),
+            ),
+          ],
         ],
       ),
     );

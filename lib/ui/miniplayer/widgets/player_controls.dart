@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:nix/core/format.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:nix/core/motion.dart';
 import 'package:nix/providers/current_music_provider.dart';
-import 'package:m3e_seekbar/m3e_seekbar.dart';
+import 'package:nix_design/nix_design.dart';
 import 'package:nix/core/math_utils.dart';
 import 'package:nix/ui/miniplayer/models/animation_data.dart';
 import 'package:nix/ui/miniplayer/widgets/bouncing_skip_button.dart';
@@ -25,6 +24,7 @@ class PlayerControls extends StatelessWidget {
   final Animation<double> lyricsAnim;
   final VoidCallback? onNext;
   final VoidCallback? onPrevious;
+  final bool isLandscape;
 
   const PlayerControls({
     super.key,
@@ -40,6 +40,7 @@ class PlayerControls extends StatelessWidget {
     required this.lyricsAnim,
     this.onNext,
     this.onPrevious,
+    this.isLandscape = false,
   });
 
   @override
@@ -48,6 +49,61 @@ class PlayerControls extends StatelessWidget {
       (p) => p.duration,
     );
     final currentMusic = context.read<CurrentMusicProvider>();
+
+    if (isLandscape) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: _PlayerSlider(
+              currentMusic: currentMusic,
+              duration: duration,
+              onSecondary: onSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              BouncingSkipButton.previous(
+                iconSize: 32.0,
+                icon: FlutterRemix.skip_back_fill,
+                color: onSecondary,
+                onPressed: onPrevious ?? () => currentMusic.playPrevious(),
+              ),
+              const SizedBox(width: 24),
+              SizedBox(
+                height: 56,
+                width: 56,
+                child: FloatingActionButton(
+                  onPressed: onTogglePlay,
+                  elevation: 0,
+                  backgroundColor:
+                      Theme.of(context).colorScheme.primaryContainer,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(100.0),
+                  ),
+                  child: AnimatedIcon(
+                    progress: playPauseAnim,
+                    icon: AnimatedIcons.play_pause,
+                    size: 32.0,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 24),
+              BouncingSkipButton.next(
+                iconSize: 32.0,
+                icon: FlutterRemix.skip_forward_fill,
+                color: onSecondary,
+                onPressed: onNext ?? () => currentMusic.playNext(),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
 
     return AnimatedBuilder(
       animation: lyricsAnim,
@@ -239,18 +295,17 @@ class _PlayerSliderState extends State<_PlayerSlider> {
   DateTime? _lastSeekTime;
   Timer? _dragEndTimer;
 
-  void _onSliderChangeStart(double v) {
-    HapticFeedback.selectionClick();
+  void _onSliderChangeStart(double seconds) {
     setState(() {
       _isDragging = true;
-      _dragValue = v;
+      _dragValue = seconds;
     });
   }
 
-  void _onSliderChanged(double v, Duration dur) {
+  void _onSliderChanged(double seconds, Duration dur) {
     setState(() {
       _isDragging = true;
-      _dragValue = v;
+      _dragValue = seconds;
     });
 
     final now = DateTime.now();
@@ -259,16 +314,17 @@ class _PlayerSliderState extends State<_PlayerSlider> {
       _lastSeekTime = now;
       if (dur.inMilliseconds > 0) {
         widget.currentMusic.seek(
-          Duration(milliseconds: (v * dur.inMilliseconds).round()),
+          Duration(milliseconds: (seconds * 1000).round()),
         );
       }
     }
   }
 
-  void _onSliderChangeEnd(double v, Duration dur) {
+  void _onSliderChangeEnd(double seconds, Duration dur) {
+    final double finalSeconds = _isDragging ? _dragValue : seconds;
     if (dur.inMilliseconds > 0) {
       widget.currentMusic.seek(
-        Duration(milliseconds: (v * dur.inMilliseconds).round()),
+        Duration(milliseconds: (finalSeconds * 1000).round()),
       );
     }
     _dragEndTimer?.cancel();
@@ -289,6 +345,12 @@ class _PlayerSliderState extends State<_PlayerSlider> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final timestampStyle = TextStyle(
+      color: widget.onSecondary,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
     return StreamBuilder<PlayerState>(
       stream: widget.currentMusic.playerStateStream,
       builder: (context, stateSnap) {
@@ -301,63 +363,53 @@ class _PlayerSliderState extends State<_PlayerSlider> {
           builder: (context, posSnap) {
             final realPos = posSnap.data ?? Duration.zero;
             final dur = widget.duration ?? Duration.zero;
-            final double realVal = dur.inMilliseconds > 0
-                ? (realPos.inMilliseconds / dur.inMilliseconds).clamp(0.0, 1.0)
-                : 0.0;
+            final double totalSeconds = dur.inMilliseconds / 1000.0;
 
-            final targetVal = _isDragging ? _dragValue : realVal;
-            final displayPos = _isDragging
-                ? Duration(
-                    milliseconds: (targetVal * dur.inMilliseconds).round(),
-                  )
-                : realPos;
+            if (totalSeconds <= 0.0) {
+              return NixWaveSlider.music(
+                value: 0.0,
+                max: 1.0,
+                isPlaying: false,
+                enabled: false,
+                height: 36.0,
+                activeColor: colorScheme.primary,
+                thumbColor: colorScheme.primary,
+                inactiveColor: colorScheme.primary.withValues(alpha: .3),
+                timestampStyle: timestampStyle,
+                formatDuration: (_) => Duration.zero.shortFormat(),
+                onChanged: null,
+              );
+            }
 
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: targetVal, end: targetVal),
-                  duration: _isDragging || !isPlaying
-                      ? Duration.zero
-                      : NixDurations.fast,
-                  curve: Curves.linear,
-                  builder: (context, animVal, child) {
-                    return M3EWavySeekbar(
-                      value: animVal.clamp(0.0, 1.0),
-                      isPlaying: isPlaying,
-                      handleShape: M3ESeekbarHandleShape.rectangle,
-                      handleHeight: 18,
-                      lineAmplitude: 2.5,
-                      waveLength: 22.0,
-                      activeColor: Theme.of(context).colorScheme.primary,
-                      thumbColor: Theme.of(context).colorScheme.primary,
-                      inactiveColor: Theme.of(
-                        context,
-                      ).colorScheme.primary.withValues(alpha: .3),
-                      strokeWidth: 2.8,
-                      onChangeStart: _onSliderChangeStart,
-                      onChanged: (v) => _onSliderChanged(v, dur),
-                      onChangeEnd: (v) => _onSliderChangeEnd(v, dur),
-                    );
-                  },
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 0.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        displayPos.shortFormat(),
-                        style: TextStyle(color: widget.onSecondary),
-                      ),
-                      Text(
-                        dur.shortFormat(),
-                        style: TextStyle(color: widget.onSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            final double realSeconds = (realPos.inMilliseconds / 1000.0)
+                .clamp(0.0, totalSeconds);
+            final double targetSeconds = (_isDragging
+                    ? _dragValue
+                    : realSeconds)
+                .clamp(0.0, totalSeconds);
+
+            return TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: targetSeconds, end: targetSeconds),
+              duration: _isDragging || !isPlaying
+                  ? Duration.zero
+                  : NixDurations.fast,
+              curve: Curves.linear,
+              builder: (context, animSeconds, child) {
+                return NixWaveSlider.music(
+                  value: animSeconds.clamp(0.0, totalSeconds),
+                  max: totalSeconds,
+                  isPlaying: isPlaying,
+                  height: 36.0,
+                  activeColor: colorScheme.primary,
+                  thumbColor: colorScheme.primary,
+                  inactiveColor: colorScheme.primary.withValues(alpha: .3),
+                  timestampStyle: timestampStyle,
+                  formatDuration: (d) => d.shortFormat(),
+                  onChangeStart: _onSliderChangeStart,
+                  onChanged: (sec) => _onSliderChanged(sec, dur),
+                  onChangeEnd: (sec) => _onSliderChangeEnd(sec, dur),
+                );
+              },
             );
           },
         );

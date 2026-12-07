@@ -88,22 +88,15 @@ class M3ETrackTile extends StatelessWidget {
             '"${track.title}" is already in queue. Want to move it after this track?';
         context.showInfoSnackBar(
           message,
-          trailing: TextButton(
-            onPressed: () {
-              currentMusic.moveTrackToPlayNext(track);
+          actionLabel: 'MOVE',
+          onAction: () {
+            currentMusic.moveTrackToPlayNext(track);
+            if (context.mounted) {
               context.showSuccessSnackBar(
                 'Moved "${track.title}" to Play Next',
               );
-            },
-            child: Text(
-              'MOVE',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ),
+            }
+          },
         );
         break;
       case QueueResult.error:

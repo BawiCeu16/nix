@@ -87,93 +87,97 @@ class _OnboardingPageState extends State<OnboardingPage> {
   }
 
   Widget _buildWelcomePage(ThemeData theme, ColorScheme colorScheme) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(FlutterRemix.music_2_fill, size: 80, color: colorScheme.primary),
-        const SizedBox(height: 16),
-        Text(
-          'Welcome to nix',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+    return Center(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(FlutterRemix.music_2_fill, size: 72, color: colorScheme.primary),
+            const SizedBox(height: 16),
+            Text(
+              'Welcome to nix',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 36),
+            ExpressiveHugeButton(
+              onPressed: _controller.nextPage,
+              child: Icon(
+                FlutterRemix.arrow_right_line,
+                size: 30,
+                color: colorScheme.onPrimary,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 48),
-        ExpressiveHugeButton(
-          onPressed: _controller.nextPage,
-          child: Icon(
-            FlutterRemix.arrow_right_line,
-            size: 30,
-            color: colorScheme.onPrimary,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildPrivacyPage(ThemeData theme, ColorScheme colorScheme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  FlutterRemix.shield_check_fill,
-                  size: 80,
-                  color: colorScheme.tertiary,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Privacy',
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Your library and listening habits stay strictly on your device.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 48),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 32),
-            child: SizedBox(
-              width: double.infinity,
-              child: M3EButton(
-                style: M3EButtonStyle.filled,
-                shape: M3EButtonShape.round,
-                size: M3EButtonSize.custom(
-                  height: 48,
-                  hPadding: 22,
-                  iconSize: 20,
-                  iconGap: 8,
-                ),
-                decoration: M3EButtonDecoration(
-                  textStyle: theme.textTheme.labelLarge,
-                  backgroundColor: WidgetStatePropertyAll(colorScheme.primary),
-                  foregroundColor: WidgetStatePropertyAll(
-                    colorScheme.onPrimary,
-                  ),
-                  surfaceTintColor: WidgetStatePropertyAll(
-                    Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                onPressed: _controller.nextPage,
-                child: const Text('Next'),
+    return Center(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                FlutterRemix.shield_check_fill,
+                size: 72,
+                color: colorScheme.tertiary,
               ),
-            ),
+              const SizedBox(height: 16),
+              Text(
+                'Privacy',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Your library and listening habits stay strictly on your device.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 32),
+              SizedBox(
+                width: double.infinity,
+                child: M3EButton(
+                  style: M3EButtonStyle.filled,
+                  shape: M3EButtonShape.round,
+                  size: M3EButtonSize.custom(
+                    height: 48,
+                    hPadding: 22,
+                    iconSize: 20,
+                    iconGap: 8,
+                  ),
+                  decoration: M3EButtonDecoration(
+                    textStyle: theme.textTheme.labelLarge,
+                    backgroundColor: WidgetStatePropertyAll(colorScheme.primary),
+                    foregroundColor: WidgetStatePropertyAll(
+                      colorScheme.onPrimary,
+                    ),
+                    surfaceTintColor: WidgetStatePropertyAll(
+                      Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  onPressed: _controller.nextPage,
+                  child: const Text('Next'),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -184,162 +188,159 @@ class _OnboardingPageState extends State<OnboardingPage> {
         _controller.isNotificationGranted &&
         _controller.isBluetoothGranted;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  FlutterRemix.lock_unlock_fill,
-                  size: 80,
-                  color: colorScheme.secondary,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Permissions',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                M3ESegmentedColumn(
-                  selectionMode: M3ESelectionMode.none,
-                  color: colorScheme.surfaceContainer,
-                  decoration: M3ESegmentedListDecoration(
-                    color: colorScheme.surfaceContainer,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20.0,
-                      vertical: 0,
-                    ),
-                    outerRadius: 24.0,
-                    innerRadius: 4.0,
-                    pressedRadius: 8.0,
-                    pressedScale: 0.98,
-                    hoveredRadius: 16.0,
-                    gap: 2.0,
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 12.0,
-                      vertical: 4.0,
-                    ),
-                    haptic: M3EHapticFeedback.medium,
-                  ),
-                  onTap: (index) {
-                    if (index == 0) _controller.requestAudioPermission();
-                    if (index == 1) _controller.requestNotificationPermission();
-                    if (index == 2) _controller.requestBluetoothPermission();
-                  },
-                  children: [
-                    M3EListItem(
-                      headlineStyle: TextStyle(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      isThreeLine: false,
-                      headline: const Text('Audio Access'),
-                      leading: Icon(
-                        FlutterRemix.headphone_line,
-                        color: colorScheme.primary,
-                      ),
-                      trailing: _controller.isAudioGranted
-                          ? Icon(
-                              FlutterRemix.checkbox_circle_fill,
-                              color: colorScheme.primary,
-                            )
-                          : null,
-                    ),
-                    M3EListItem(
-                      headlineStyle: TextStyle(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      isThreeLine: false,
-                      headline: const Text('Notifications'),
-                      leading: Icon(
-                        FlutterRemix.notification_3_line,
-                        color: colorScheme.primary,
-                      ),
-                      trailing: _controller.isNotificationGranted
-                          ? Icon(
-                              FlutterRemix.checkbox_circle_fill,
-                              color: colorScheme.primary,
-                            )
-                          : null,
-                    ),
-                    M3EListItem(
-                      headlineStyle: TextStyle(
-                        color: colorScheme.onSurface,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      isThreeLine: false,
-                      headline: const Text('Bluetooth Access'),
-                      leading: Icon(
-                        FlutterRemix.bluetooth_line,
-                        color: colorScheme.primary,
-                      ),
-                      trailing: _controller.isBluetoothGranted
-                          ? Icon(
-                              FlutterRemix.checkbox_circle_fill,
-                              color: colorScheme.primary,
-                            )
-                          : null,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 32),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 32),
-            child: SizedBox(
-              width: double.infinity,
-              child: M3EButton(
-                style: M3EButtonStyle.filled,
-                shape: M3EButtonShape.round,
-                size: M3EButtonSize.custom(
-                  height: 48,
-                  hPadding: 22,
-                  iconSize: 20,
-                  iconGap: 8,
-                ),
-                decoration: M3EButtonDecoration(
-                  textStyle: theme.textTheme.labelLarge,
-                  backgroundColor: WidgetStatePropertyAll(colorScheme.primary),
-                  foregroundColor: WidgetStatePropertyAll(
-                    colorScheme.onPrimary,
-                  ),
-                  surfaceTintColor: WidgetStatePropertyAll(
-                    Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                onPressed: allGranted
-                    ? _controller.nextPage
-                    : !_controller.isAudioGranted
-                    ? _controller.requestAudioPermission
-                    : !_controller.isNotificationGranted
-                    ? _controller.requestNotificationPermission
-                    : _controller.requestBluetoothPermission,
-                child: Text(allGranted ? 'Next' : 'Grant all permissions'),
+    return Center(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                FlutterRemix.lock_unlock_fill,
+                size: 64,
+                color: colorScheme.secondary,
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                'Permissions',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              M3ESegmentedColumn(
+                selectionMode: M3ESelectionMode.none,
+                color: colorScheme.surfaceContainer,
+                decoration: M3ESegmentedListDecoration(
+                  color: colorScheme.surfaceContainer,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20.0,
+                    vertical: 0,
+                  ),
+                  outerRadius: 24.0,
+                  innerRadius: 4.0,
+                  pressedRadius: 8.0,
+                  pressedScale: 0.98,
+                  hoveredRadius: 16.0,
+                  gap: 2.0,
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 12.0,
+                    vertical: 4.0,
+                  ),
+                  haptic: M3EHapticFeedback.medium,
+                ),
+                onTap: (index) {
+                  if (index == 0) _controller.requestAudioPermission();
+                  if (index == 1) _controller.requestNotificationPermission();
+                  if (index == 2) _controller.requestBluetoothPermission();
+                },
+                children: [
+                  M3EListItem(
+                    headlineStyle: TextStyle(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    isThreeLine: false,
+                    headline: const Text('Audio Access'),
+                    leading: Icon(
+                      FlutterRemix.headphone_line,
+                      color: colorScheme.primary,
+                    ),
+                    trailing: _controller.isAudioGranted
+                        ? Icon(
+                            FlutterRemix.checkbox_circle_fill,
+                            color: colorScheme.primary,
+                          )
+                        : null,
+                  ),
+                  M3EListItem(
+                    headlineStyle: TextStyle(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    isThreeLine: false,
+                    headline: const Text('Notifications'),
+                    leading: Icon(
+                      FlutterRemix.notification_3_line,
+                      color: colorScheme.primary,
+                    ),
+                    trailing: _controller.isNotificationGranted
+                        ? Icon(
+                            FlutterRemix.checkbox_circle_fill,
+                            color: colorScheme.primary,
+                          )
+                        : null,
+                  ),
+                  M3EListItem(
+                    headlineStyle: TextStyle(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    isThreeLine: false,
+                    headline: const Text('Bluetooth Access'),
+                    leading: Icon(
+                      FlutterRemix.bluetooth_line,
+                      color: colorScheme.primary,
+                    ),
+                    trailing: _controller.isBluetoothGranted
+                        ? Icon(
+                            FlutterRemix.checkbox_circle_fill,
+                            color: colorScheme.primary,
+                          )
+                        : null,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: M3EButton(
+                  style: M3EButtonStyle.filled,
+                  shape: M3EButtonShape.round,
+                  size: M3EButtonSize.custom(
+                    height: 48,
+                    hPadding: 22,
+                    iconSize: 20,
+                    iconGap: 8,
+                  ),
+                  decoration: M3EButtonDecoration(
+                    textStyle: theme.textTheme.labelLarge,
+                    backgroundColor: WidgetStatePropertyAll(colorScheme.primary),
+                    foregroundColor: WidgetStatePropertyAll(
+                      colorScheme.onPrimary,
+                    ),
+                    surfaceTintColor: WidgetStatePropertyAll(
+                      Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  onPressed: allGranted
+                      ? _controller.nextPage
+                      : !_controller.isAudioGranted
+                      ? _controller.requestAudioPermission
+                      : !_controller.isNotificationGranted
+                      ? _controller.requestNotificationPermission
+                      : _controller.requestBluetoothPermission,
+                  child: Text(allGranted ? 'Next' : 'Grant all permissions'),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -347,54 +348,67 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget _buildUsernamePage(ThemeData theme, ColorScheme colorScheme) {
     final isValid = _controller.nameController.text.trim().isNotEmpty;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            'What should we call you?',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller.nameController,
-            decoration: InputDecoration(
-              hintText: 'Your name',
-              filled: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(100),
-                borderSide: BorderSide.none,
+    return Center(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'What should we call you?',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
               ),
-            ),
-            onChanged: _controller.onNameChanged,
-          ),
-          const SizedBox(height: 32),
-          M3EButton(
-            style: M3EButtonStyle.filled,
-            shape: M3EButtonShape.round,
-            size: M3EButtonSize.custom(
-              height: 48,
-              hPadding: 22,
-              iconSize: 20,
-              iconGap: 8,
-            ),
-            decoration: M3EButtonDecoration(
-              textStyle: theme.textTheme.labelLarge,
-              backgroundColor: WidgetStatePropertyAll(colorScheme.primary),
-              foregroundColor: WidgetStatePropertyAll(colorScheme.onPrimary),
-              surfaceTintColor: WidgetStatePropertyAll(
-                Theme.of(context).colorScheme.primary,
+              const SizedBox(height: 16),
+              TextField(
+                controller: _controller.nameController,
+                decoration: InputDecoration(
+                  hintText: 'Your name',
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(100),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                onChanged: _controller.onNameChanged,
               ),
-            ),
-            onPressed: isValid && _controller.nameController.text.length >= 4
-                ? () => _controller.finishOnboarding(context)
-                : null,
-            child: const Text('Get Started'),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: M3EButton(
+                  style: M3EButtonStyle.filled,
+                  shape: M3EButtonShape.round,
+                  size: M3EButtonSize.custom(
+                    height: 48,
+                    hPadding: 22,
+                    iconSize: 20,
+                    iconGap: 8,
+                  ),
+                  decoration: M3EButtonDecoration(
+                    textStyle: theme.textTheme.labelLarge,
+                    backgroundColor: WidgetStatePropertyAll(colorScheme.primary),
+                    foregroundColor: WidgetStatePropertyAll(colorScheme.onPrimary),
+                    surfaceTintColor: WidgetStatePropertyAll(
+                      Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                  onPressed: isValid && _controller.nameController.text.length >= 4
+                      ? () {
+                          FocusScope.of(context).unfocus();
+                          _controller.finishOnboarding(context);
+                        }
+                      : null,
+                  child: const Text('Get Started'),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

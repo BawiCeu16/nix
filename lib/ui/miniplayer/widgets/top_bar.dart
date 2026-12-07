@@ -19,6 +19,7 @@ class TopBar extends StatelessWidget {
   final double bounceProgressValue;
   final Color onSecondary;
   final VoidCallback onSnapToMini;
+  final bool isLandscape;
 
   const TopBar({
     super.key,
@@ -26,6 +27,7 @@ class TopBar extends StatelessWidget {
     required this.bounceProgressValue,
     required this.onSecondary,
     required this.onSnapToMini,
+    this.isLandscape = false,
   });
 
   @override
@@ -33,26 +35,21 @@ class TopBar extends StatelessWidget {
     final currentMusic = context.watch<CurrentMusicProvider>();
     final playlistName = currentMusic.currentTrack?.album ?? '';
 
-    return Material(
-      type: MaterialType.transparency,
-      child: Opacity(
-        opacity: topRowOpacity,
-        child: Transform.translate(
-          offset: Offset(0, (1 - bounceProgressValue) * -100),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    onPressed: onSnapToMini,
-                    icon: Icon(
-                      FlutterRemix.arrow_down_s_line,
-                      color: onSecondary,
-                    ),
-                    iconSize: 26.0,
-                  ),
+    final Widget content = Padding(
+      padding: isLandscape
+          ? const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0)
+          : const EdgeInsets.all(12.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          IconButton(
+            onPressed: onSnapToMini,
+            icon: Icon(
+              FlutterRemix.arrow_down_s_line,
+              color: onSecondary,
+            ),
+            iconSize: isLandscape ? 24.0 : 26.0,
+          ),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -177,11 +174,30 @@ class TopBar extends StatelessWidget {
                       );
                     },
                     icon: Icon(FlutterRemix.more_fill, color: onSecondary),
-                    iconSize: 26.0,
+                    iconSize: isLandscape ? 24.0 : 26.0,
                   ),
                 ],
               ),
-            ),
+            );
+
+    if (isLandscape) {
+      return Material(
+        type: MaterialType.transparency,
+        child: Opacity(
+          opacity: topRowOpacity,
+          child: content,
+        ),
+      );
+    }
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Opacity(
+        opacity: topRowOpacity,
+        child: Transform.translate(
+          offset: Offset(0, (1 - bounceProgressValue) * -100),
+          child: SafeArea(
+            child: content,
           ),
         ),
       ),

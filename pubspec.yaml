@@ -56,12 +56,15 @@ dependencies:
   material_ui: ^1.0.0
   m3e_floating_toolbar: ^1.0.0
   material_3_expressive: ^1.0.9
-  m3e_seekbar: ^1.0.0
   m3e_dropdown_menu: ^1.0.1
   motor: ^1.1.0
   m3e_segmented_list: ^0.0.3
   m3e_haptics: ^1.0.0
   m3e_core: ^1.1.5
+  nix_design:
+    git:
+      url: https://github.com/BawiCeu16/nix_design.git
+      ref: main
 
 dev_dependencies:
   flutter_test:

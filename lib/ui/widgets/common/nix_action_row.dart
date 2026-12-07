@@ -28,7 +28,12 @@ class NixActionRow extends StatelessWidget {
               children: [
                 Icon(FlutterRemix.shuffle_fill, size: 20),
                 SizedBox(width: 8),
-                Text("Shuffle"),
+                Flexible(
+                  child: Text(
+                    "Shuffle",
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ),
@@ -42,7 +47,12 @@ class NixActionRow extends StatelessWidget {
               children: [
                 const Icon(FlutterRemix.play_fill, size: 20),
                 const SizedBox(width: 8),
-                Text(playLabel),
+                Flexible(
+                  child: Text(
+                    playLabel,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ),

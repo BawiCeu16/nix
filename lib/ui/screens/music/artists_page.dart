@@ -89,11 +89,31 @@ class _ArtistsPageState extends State<ArtistsPage> {
               final crossAxisCount = context
                   .watch<SettingsProvider>()
                   .artistGridCrossAxisCount;
-              final isDense = crossAxisCount > 2;
-              final isVeryDense = crossAxisCount > 3;
+              final screenSize = MediaQuery.sizeOf(context);
+              final bool isLandscape = screenSize.width > screenSize.height;
+
+              final int effectiveColumns = isLandscape
+                  ? (screenSize.width / 160).round().clamp(3, 8)
+                  : crossAxisCount;
+              final isDense = effectiveColumns > 2;
+              final isVeryDense = effectiveColumns > 3;
               final double gridSpacing = isVeryDense
                   ? 8.0
                   : (isDense ? 12.0 : 16.0);
+
+              final gridDelegate = isLandscape
+                  ? const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 160.0,
+                      mainAxisSpacing: 12.0,
+                      crossAxisSpacing: 12.0,
+                      childAspectRatio: 0.85,
+                    )
+                  : SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      mainAxisSpacing: gridSpacing,
+                      crossAxisSpacing: gridSpacing,
+                      childAspectRatio: 0.8,
+                    );
 
               return NixRefreshableList(
                 isEmpty: sortedArtists.isEmpty,
@@ -112,23 +132,11 @@ class _ArtistsPageState extends State<ArtistsPage> {
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                         sliver: SliverGrid(
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: crossAxisCount,
-                                mainAxisSpacing: gridSpacing,
-                                crossAxisSpacing: gridSpacing,
-                                childAspectRatio: 0.8,
-                              ),
+                          gridDelegate: gridDelegate,
                           delegate: SliverChildBuilderDelegate((
                             context,
                             index,
                           ) {
-                            final crossAxisCount = context
-                                .watch<SettingsProvider>()
-                                .artistGridCrossAxisCount;
-                            final isDense = crossAxisCount > 2;
-                            final isVeryDense = crossAxisCount > 3;
-
                             final double titleSize = isVeryDense
                                 ? 12
                                 : (isDense ? 14 : 16);
@@ -264,109 +272,251 @@ class _ArtistTracksPageState extends State<ArtistTracksPage> {
       builder: (context, _) {
         return Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-          body: NestedScrollView(
-            floatHeaderSlivers: true,
-            headerSliverBuilder: (context, innerBoxIsScrolled) {
-              return [
-                SliverAppBar(
-                  title: Text(widget.artistName),
-                  backgroundColor:
-                      Theme.of(context).colorScheme.surfaceContainer,
-                  scrolledUnderElevation: 0,
-                  centerTitle: true,
-                  // 1. Allow the app bar to hide completely off-screen
-                  pinned: false,
-                  // 2. Make it reappear immediately when scrolling back up
-                  floating: true,
-                  // 3. (Optional) Snaps the bar fully open/closed without stuttering
-                  snap: true,
-                  forceElevated: innerBoxIsScrolled,
-                ),
-              ];
-            },
-            body: Consumer<MusicProvider>(
+          body: Consumer<MusicProvider>(
             builder: (context, music, child) {
               final tracks = music.tracks
                   .where((t) => t.artist == widget.artistName)
                   .toList();
               final firstTrackId = tracks.isNotEmpty ? tracks.first.id : null;
 
-              return NixScrollbar(
-                child: ListView.builder(
-                  scrollCacheExtent: const .pixels(600.0),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: tracks.length + 2,
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return NixPageHeader(
-                        title: widget.artistName,
-                        subtitle: '${tracks.length} Tracks',
-                        customArtwork: Hero(
-                          tag: 'artist_artwork_${widget.artistName}',
-                          child: firstTrackId != null
-                              ? NixArtwork(
-                                  id: firstTrackId,
-                                  type: ArtworkType.AUDIO,
-                                  width: 300,
-                                  height: 300,
-                                  borderRadius: BorderRadius.circular(1000),
-                                )
-                              : Container(
-                                  width: 300,
-                                  height: 300,
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.surface,
-                                    shape: BoxShape.circle,
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool isWide = constraints.maxWidth >= 600;
+
+                  if (!isWide) {
+                    return NestedScrollView(
+                      floatHeaderSlivers: true,
+                      headerSliverBuilder: (context, innerBoxIsScrolled) {
+                        return [
+                          SliverAppBar(
+                            title: Text(widget.artistName),
+                            backgroundColor:
+                                Theme.of(context).colorScheme.surfaceContainer,
+                            scrolledUnderElevation: 0,
+                            centerTitle: true,
+                            pinned: false,
+                            floating: true,
+                            snap: true,
+                            forceElevated: innerBoxIsScrolled,
+                          ),
+                        ];
+                      },
+                      body: NixScrollbar(
+                        child: ListView.builder(
+                          scrollCacheExtent: const .pixels(600.0),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: tracks.length + 2,
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return NixPageHeader(
+                                title: widget.artistName,
+                                subtitle: '${tracks.length} Tracks',
+                                customArtwork: Hero(
+                                  tag: 'artist_artwork_${widget.artistName}',
+                                  child: firstTrackId != null
+                                      ? NixArtwork(
+                                          id: firstTrackId,
+                                          type: ArtworkType.AUDIO,
+                                          width: 300,
+                                          height: 300,
+                                          borderRadius:
+                                              BorderRadius.circular(1000),
+                                        )
+                                      : Container(
+                                          width: 300,
+                                          height: 300,
+                                          decoration: BoxDecoration(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.surface,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            FlutterRemix.user_4_line,
+                                            size: 100,
+                                          ),
+                                        ),
+                                ),
+                                actionRow: NixActionRow(
+                                  playLabel: "Play",
+                                  onShuffle: () => _controller.shuffleArtist(
+                                    context,
+                                    tracks,
+                                    widget.artistName,
                                   ),
-                                  child: const Icon(
-                                    FlutterRemix.user_4_line,
-                                    size: 100,
+                                  onPlay: () {
+                                    if (tracks.isNotEmpty) {
+                                      _controller.playArtistTrack(
+                                        context,
+                                        tracks.first,
+                                        tracks,
+                                        widget.artistName,
+                                      );
+                                    }
+                                  },
+                                ),
+                              );
+                            }
+
+                            if (index == tracks.length + 1) {
+                              return const NixBottomSpacer();
+                            }
+
+                            final track = tracks[index - 1];
+                            return M3ETrackTile(
+                              track: track,
+                              playlistContext: tracks,
+                              isFirst: index == 1,
+                              isLast: index == tracks.length,
+                              index: index - 1,
+                              totalCount: tracks.length,
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  }
+
+                  // 2-column landscape split view (>= 600px)
+                  final theme = Theme.of(context);
+                  final colorScheme = theme.colorScheme;
+
+                  final double leftPaneWidth =
+                      (constraints.maxWidth * 0.38).clamp(260.0, 300.0);
+                  final double avatarSize =
+                      (constraints.maxHeight * 0.38).clamp(90.0, 150.0);
+
+                  final Widget avatar = Hero(
+                    tag: 'artist_artwork_${widget.artistName}',
+                    child: firstTrackId != null
+                        ? NixArtwork(
+                            id: firstTrackId,
+                            type: ArtworkType.AUDIO,
+                            width: avatarSize,
+                            height: avatarSize,
+                            borderRadius: BorderRadius.circular(1000),
+                          )
+                        : Container(
+                            width: avatarSize,
+                            height: avatarSize,
+                            decoration: BoxDecoration(
+                              color: colorScheme.surface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              FlutterRemix.user_4_line,
+                              size: avatarSize * 0.45,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                  );
+
+                  return SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Left Pane: Header and playback actions
+                        SizedBox(
+                          width: leftPaneWidth,
+                          height: double.infinity,
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                const Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: BackButton(),
+                                ),
+                                NixPageHeader(
+                                  title: widget.artistName,
+                                  subtitle: '${tracks.length} Tracks',
+                                  customArtwork: avatar,
+                                  artworkSize: avatarSize,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  actionRow: NixActionRow(
+                                    playLabel: "Play",
+                                    onShuffle: () => _controller.shuffleArtist(
+                                      context,
+                                      tracks,
+                                      widget.artistName,
+                                    ),
+                                    onPlay: () {
+                                      if (tracks.isNotEmpty) {
+                                        _controller.playArtistTrack(
+                                          context,
+                                          tracks.first,
+                                          tracks,
+                                          widget.artistName,
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ),
+                                const NixBottomSpacer(),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        // Vertical divider between columns
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color:
+                              colorScheme.outlineVariant.withValues(alpha: 0.3),
+                        ),
+
+                        // Right Pane: Track list
+                        Expanded(
+                          child: tracks.isEmpty
+                              ? const Center(
+                                  child: NixEmptyState(
+                                    icon: FlutterRemix.user_4_line,
+                                    title: "No tracks found",
+                                  ),
+                                )
+                              : NixScrollbar(
+                                  child: ListView.builder(
+                                    scrollCacheExtent: const .pixels(600.0),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 12,
+                                    ),
+                                    physics: const BouncingScrollPhysics(),
+                                    itemCount: tracks.length + 1,
+                                    itemBuilder: (context, index) {
+                                      if (index == tracks.length) {
+                                        return const NixBottomSpacer();
+                                      }
+                                      final track = tracks[index];
+                                      return M3ETrackTile(
+                                        track: track,
+                                        playlistContext: tracks,
+                                        isFirst: index == 0,
+                                        isLast: index == tracks.length - 1,
+                                        index: index,
+                                        totalCount: tracks.length,
+                                      );
+                                    },
                                   ),
                                 ),
                         ),
-                        actionRow: NixActionRow(
-                          onShuffle: () => _controller.shuffleArtist(
-                            context,
-                            tracks,
-                            widget.artistName,
-                          ),
-                          onPlay: () {
-                            if (tracks.isNotEmpty) {
-                              _controller.playArtistTrack(
-                                context,
-                                tracks.first,
-                                tracks,
-                                widget.artistName,
-                              );
-                            }
-                          },
-                        ),
-                      );
-                    }
-
-                    if (index == tracks.length + 1) {
-                      return const NixBottomSpacer();
-                    }
-
-                    final track = tracks[index - 1];
-                    return M3ETrackTile(
-                      track: track,
-                      playlistContext: tracks,
-                      isFirst: index == 1,
-                      isLast: index == tracks.length,
-                      index: index - 1,
-                      totalCount: tracks.length,
-                    );
-                  },
-                ),
+                      ],
+                    ),
+                  );
+                },
               );
             },
           ),
-        ),
-      );
+        );
       },
     );
   }

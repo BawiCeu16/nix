@@ -24,6 +24,17 @@ class NowPlayingPhysics {
   static const double deadSpace = 100.0;
   static const double sActuationMulti = 1.5;
 
+  /// Dynamically computes touch deadspace at the bottom of the viewport.
+  /// In portrait (navBarHeight > 0), reserves navBarHeight + bottomInset.
+  /// In landscape (navBarHeight == 0), reserves only bottomInset (or 0.0),
+  /// completely eliminating touch deadzones on the landscape miniplayer.
+  static double getDeadSpace({
+    required double navBarHeight,
+    required double bottomInset,
+  }) {
+    return navBarHeight > 0 ? (navBarHeight + bottomInset) : bottomInset;
+  }
+
   /// Applies staged offset clamping based on active sheet position and user settings.
   static double applyStagedClamping({
     required double currentOffset,
@@ -52,6 +63,7 @@ class NowPlayingPhysics {
     required double maxOffset,
     required double topInset,
     required double bottomInset,
+    double navBarHeight = 80.0,
     required bool bounceUp,
     required bool bounceDown,
   }) {
@@ -87,7 +99,7 @@ class NowPlayingPhysics {
     );
 
     final double bottomOffset =
-        (-80 * inverseClampedProgressValue +
+        (-navBarHeight * inverseClampedProgressValue +
             progressValue.clamp(-1, 0) * -200) -
         (bottomInset * inverseClampedProgressValue);
 
@@ -137,7 +149,16 @@ class NowPlayingController with ChangeNotifier {
   late double maxOffset;
   late double topInset;
   late double bottomInset;
-  final velocity = VelocityTracker.withKind(PointerDeviceKind.touch);
+  double navBarHeight = 80.0;
+  double navRailWidth = 0.0;
+  bool _dimensionsInitialized = false;
+  VelocityTracker velocity = VelocityTracker.withKind(PointerDeviceKind.touch);
+
+  /// Dynamically calculates deadSpace based on orientation insets.
+  double get deadSpace => NowPlayingPhysics.getDeadSpace(
+        navBarHeight: navBarHeight,
+        bottomInset: bottomInset,
+      );
 
   bool bounceUp = false;
   bool bounceDown = false;
@@ -185,7 +206,7 @@ class NowPlayingController with ChangeNotifier {
       );
       final double bottom = screenSize.height + data.bottomOffset - vPadding;
       final double top = bottom - containerHeight;
-      final double left = hPadding;
+      final double left = navRailWidth + hPadding;
       final double right = screenSize.width - hPadding;
 
       final rect = Rect.fromLTRB(left, top, right, bottom);
@@ -366,21 +387,61 @@ class NowPlayingController with ChangeNotifier {
     required Size screenSize,
     required double topInset,
     required double bottomInset,
+    double navBarHeight = 80.0,
+    double navRailWidth = 0.0,
   }) {
-    final bool firstLoad = offset == 0.0 && prevOffset == 0.0;
+    final double oldMaxOffset = _dimensionsInitialized ? maxOffset : 0.0;
+    final double oldSMaxOffset = _dimensionsInitialized ? sMaxOffset : 0.0;
 
     this.screenSize = screenSize;
     maxOffset = screenSize.height;
     sMaxOffset = screenSize.width;
     this.topInset = topInset;
     this.bottomInset = bottomInset;
+    this.navBarHeight = navBarHeight;
+    this.navRailWidth = navRailWidth;
 
-    if (firstLoad) {
+    if (!_dimensionsInitialized) {
+      _dimensionsInitialized = true;
       if (_sheetAnimation.value < 0.0) {
         _sheetAnimation.value = 0.0;
       }
       offset = _sheetAnimation.value * maxOffset;
       prevOffset = offset;
+      return;
+    }
+
+    final bool heightChanged = (oldMaxOffset - maxOffset).abs() > 0.001;
+    final bool widthChanged = (oldSMaxOffset - sMaxOffset).abs() > 0.001;
+
+    if (heightChanged) {
+      // 1. Resynchronize vertical offset to normalized sheet progress
+      offset = _sheetAnimation.value * maxOffset;
+
+      // 2. Resynchronize prevOffset & startY
+      if (isFingerDown && oldMaxOffset > 0.0) {
+        prevOffset = (prevOffset / oldMaxOffset) * maxOffset;
+        startY = (startY / oldMaxOffset) * maxOffset;
+      } else {
+        prevOffset = offset;
+      }
+
+      // 3. Reset velocity tracker to discard stale cross-orientation pointer deltas
+      velocity = VelocityTracker.withKind(PointerDeviceKind.touch);
+    }
+
+    if (widthChanged) {
+      if (sAnim.value.abs() > 0.001 || activeGesture == ActiveGesture.horizontal) {
+        sOffset = sAnim.value * sMaxOffset;
+        if (oldSMaxOffset > 0.0) {
+          sPrevOffset = (sPrevOffset / oldSMaxOffset) * sMaxOffset;
+        } else {
+          sPrevOffset = sOffset;
+        }
+      } else {
+        sOffset = 0.0;
+        sPrevOffset = 0.0;
+      }
     }
   }
 
@@ -399,6 +460,7 @@ class NowPlayingController with ChangeNotifier {
       maxOffset: maxOffset,
       topInset: topInset,
       bottomInset: bottomInset,
+      navBarHeight: navBarHeight,
       bounceUp: bounceUp,
       bounceDown: bounceDown,
     );
@@ -518,6 +580,8 @@ class NowPlayingController with ChangeNotifier {
           duration: const Duration(milliseconds: 300),
         )
         .then((_) {
+          offset = _sheetAnimation.value * maxOffset;
+          prevOffset = offset;
           if (haptic) {
             HapticUtils.trigger(settings);
           }
@@ -642,7 +706,7 @@ class NowPlayingController with ChangeNotifier {
   void onPointerDown(PointerDownEvent event) {
     isFingerDown = true;
     if (isReordering) return;
-    if (event.position.dy > screenSize.height - NowPlayingPhysics.deadSpace) {
+    if (event.position.dy > screenSize.height - deadSpace) {
       return;
     }
     startY = event.position.dy;
@@ -651,6 +715,7 @@ class NowPlayingController with ChangeNotifier {
       _swipeFadeAnim?.value = 0.0;
     }
     velocity.addPosition(event.timeStamp, event.position);
+    offset = _sheetAnimation.value * maxOffset;
     prevOffset = offset;
     bounceUp = false;
     bounceDown = false;
@@ -658,7 +723,7 @@ class NowPlayingController with ChangeNotifier {
 
   void onPointerMove(PointerMoveEvent event, BuildContext context) {
     if (!isFingerDown) return;
-    if (event.position.dy > screenSize.height - NowPlayingPhysics.deadSpace) {
+    if (event.position.dy > screenSize.height - deadSpace) {
       return;
     }
     if (activeGesture == ActiveGesture.horizontal || isReordering) return;
@@ -755,7 +820,7 @@ class NowPlayingController with ChangeNotifier {
   void onVerticalDragUpdate(DragUpdateDetails details, BuildContext context) {
     if (activeGesture == ActiveGesture.horizontal || isReordering) return;
     if (details.globalPosition.dy >
-        screenSize.height - NowPlayingPhysics.deadSpace) {
+        screenSize.height - deadSpace) {
       return;
     }
     if (activeGesture == ActiveGesture.none) {
@@ -813,7 +878,7 @@ class NowPlayingController with ChangeNotifier {
     if (!settings.swipeToChangeTrack) return;
     if (activeGesture == ActiveGesture.vertical) return;
     if (details.globalPosition.dy >
-        screenSize.height - NowPlayingPhysics.deadSpace) {
+        screenSize.height - deadSpace) {
       return;
     }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:loading_indicator_m3e/loading_indicator_m3e.dart';
@@ -162,44 +163,109 @@ class _LyricsSectionState extends State<LyricsSection> {
     final titleController = TextEditingController(text: track.title);
     final artistController = TextEditingController(text: track.artist ?? '');
 
+    void submitSearch(BuildContext dialogContext) {
+      Navigator.of(dialogContext, rootNavigator: true).pop();
+      _performManualSearch(
+        titleController.text.trim(),
+        artistController.text.trim(),
+        track,
+      );
+    }
+
     NixDialog.show(
       context: context,
       title: 'Find Lyrics Manually',
       children: [
-        TextField(
-          controller: titleController,
-          decoration: const InputDecoration(labelText: 'Title'),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: artistController,
-          decoration: const InputDecoration(labelText: 'Artist'),
-        ),
-        const SizedBox(height: 20),
         Builder(
           builder: (dialogContext) {
-            return Row(
+            final mediaQuery = MediaQuery.of(dialogContext);
+            final availableHeight =
+                (mediaQuery.size.height - mediaQuery.viewInsets.bottom)
+                    .clamp(0.0, double.infinity);
+            final isLandscape =
+                mediaQuery.size.width > mediaQuery.size.height;
+            final isConstrained = availableHeight < 360.0 || isLandscape;
+            final double fieldGap = isConstrained ? 8.0 : 16.0;
+            final double buttonGap = isConstrained ? 12.0 : 20.0;
+            final bool useSideBySide =
+                isLandscape && mediaQuery.size.width >= 480.0;
+
+            final Widget titleField = TextField(
+              controller: titleController,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: 'Title',
+                isDense: isConstrained,
+                contentPadding: isConstrained
+                    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
+                    : null,
+              ),
+            );
+
+            final Widget artistField = TextField(
+              controller: artistController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => submitSearch(dialogContext),
+              decoration: InputDecoration(
+                labelText: 'Artist',
+                isDense: isConstrained,
+                contentPadding: isConstrained
+                    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
+                    : null,
+              ),
+            );
+
+            final Widget formInputs = useSideBySide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: titleField),
+                      const SizedBox(width: 12),
+                      Expanded(child: artistField),
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      titleField,
+                      SizedBox(height: fieldGap),
+                      artistField,
+                    ],
+                  );
+
+            final double formMaxHeight = math.min(
+              250.0,
+              math.max(48.0, availableHeight * 0.55),
+            );
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: ExpressiveToneButton(
-                    onPressed: () =>
-                        Navigator.of(dialogContext, rootNavigator: true).pop(),
-                    child: const Text('Cancel'),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: formMaxHeight),
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: formInputs,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ExpressiveButton(
-                    onPressed: () {
-                      Navigator.of(dialogContext, rootNavigator: true).pop();
-                      _performManualSearch(
-                        titleController.text.trim(),
-                        artistController.text.trim(),
-                        track,
-                      );
-                    },
-                    child: const Text('Search'),
-                  ),
+                SizedBox(height: buttonGap),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ExpressiveToneButton(
+                        onPressed: () =>
+                            Navigator.of(dialogContext, rootNavigator: true).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ExpressiveButton(
+                        onPressed: () => submitSearch(dialogContext),
+                        child: const Text('Search'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -235,36 +301,72 @@ class _LyricsSectionState extends State<LyricsSection> {
       context: context,
       title: 'Select Lyrics',
       children: [
-        SizedBox(
-          height: 350,
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: results.length,
-            itemBuilder: (context, index) {
-              final result = results[index];
-              final trackName = result['trackName'] ?? 'Unknown Track';
-              final artistName = result['artistName'] ?? 'Unknown Artist';
-              final albumName = result['albumName'] ?? 'Unknown Album';
-              final hasSynced =
-                  result['syncedLyrics'] != null &&
-                  result['syncedLyrics'].toString().isNotEmpty;
+        Builder(
+          builder: (dialogContext) {
+            final mediaQuery = MediaQuery.of(dialogContext);
+            final availableHeight =
+                (mediaQuery.size.height - mediaQuery.viewInsets.bottom)
+                    .clamp(0.0, double.infinity);
+            final isLandscape =
+                mediaQuery.size.width > mediaQuery.size.height;
+            final isConstrained = availableHeight < 360.0 || isLandscape;
 
-              return ListTile(
-                title: Text(trackName),
-                subtitle: Text('$artistName • $albumName'),
-                trailing: hasSynced
-                    ? const Icon(FlutterRemix.timer_line, size: 16)
-                    : null,
-                onTap: () {
-                  Navigator.of(context, rootNavigator: true).pop();
-                  context.read<LyricsProvider>().selectManualLyrics(
-                    result,
-                    cacheKey,
+            final double dynamicMax = availableHeight * 0.48;
+            final double minClamped =
+                (availableHeight * 0.25).clamp(36.0, 120.0);
+            final double listMaxHeight = math.min(
+              350.0,
+              math.max(minClamped, dynamicMax),
+            );
+
+            return ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: listMaxHeight),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: results.length,
+                itemBuilder: (itemContext, index) {
+                  final result = results[index];
+                  final trackName = result['trackName'] ?? 'Unknown Track';
+                  final artistName = result['artistName'] ?? 'Unknown Artist';
+                  final albumName = result['albumName'] ?? 'Unknown Album';
+                  final hasSynced =
+                      result['syncedLyrics'] != null &&
+                      result['syncedLyrics'].toString().isNotEmpty;
+
+                  return ListTile(
+                    dense: isConstrained,
+                    contentPadding: isConstrained
+                        ? const EdgeInsets.symmetric(horizontal: 8, vertical: 0)
+                        : const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 4),
+                    visualDensity: isConstrained
+                        ? VisualDensity.compact
+                        : VisualDensity.standard,
+                    title: Text(
+                      trackName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      '$artistName • $albumName',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: hasSynced
+                        ? const Icon(FlutterRemix.timer_line, size: 16)
+                        : null,
+                    onTap: () {
+                      Navigator.of(dialogContext, rootNavigator: true).pop();
+                      dialogContext.read<LyricsProvider>().selectManualLyrics(
+                        result,
+                        cacheKey,
+                      );
+                    },
                   );
                 },
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
         const SizedBox(height: 12),
         Builder(
