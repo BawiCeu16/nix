@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:m3e_buttons/m3e_buttons.dart' hide M3EHapticFeedback, M3EMotion;
-import 'package:m3e_segmented_list/m3e_segmented_list.dart';
-import 'package:m3e_haptics/m3e_haptics.dart';
 import 'package:nix/ui/widgets/buttons/expressive_huge_button.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/screens/controllers/onboarding_controller.dart';
 
 class OnboardingPage extends StatefulWidget {
@@ -211,98 +210,48 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
-              M3ESegmentedColumn(
-                selectionMode: M3ESelectionMode.none,
-                color: colorScheme.surfaceContainer,
-                decoration: M3ESegmentedListDecoration(
-                  color: colorScheme.surfaceContainer,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20.0,
-                    vertical: 0,
-                  ),
-                  outerRadius: 24.0,
-                  innerRadius: 4.0,
-                  pressedRadius: 8.0,
-                  pressedScale: 0.98,
-                  hoveredRadius: 16.0,
-                  gap: 2.0,
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 12.0,
-                    vertical: 4.0,
-                  ),
-                  haptic: M3EHapticFeedback.medium,
+              NixGroupedSection(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32.0,
+                  vertical: 4.0,
                 ),
-                onTap: (index) {
-                  if (index == 0) _controller.requestAudioPermission();
-                  if (index == 1) _controller.requestNotificationPermission();
-                  if (index == 2) _controller.requestBluetoothPermission();
-                },
+                gap: 2.0,
                 children: [
-                  M3EListItem(
-                    headlineStyle: TextStyle(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    isThreeLine: false,
-                    headline: const Text('Audio Access'),
-                    leading: Icon(
-                      FlutterRemix.headphone_line,
-                      color: colorScheme.primary,
-                    ),
+                  buildNixCardItem(
+                    context,
+                    title: 'Audio Access',
+                    icon: FlutterRemix.headphone_line,
                     trailing: _controller.isAudioGranted
                         ? Icon(
                             FlutterRemix.checkbox_circle_fill,
                             color: colorScheme.primary,
                           )
                         : null,
+                    onTap: () => _controller.requestAudioPermission(),
                   ),
-                  M3EListItem(
-                    headlineStyle: TextStyle(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    isThreeLine: false,
-                    headline: const Text('Notifications'),
-                    leading: Icon(
-                      FlutterRemix.notification_3_line,
-                      color: colorScheme.primary,
-                    ),
+                  buildNixCardItem(
+                    context,
+                    title: 'Notifications',
+                    icon: FlutterRemix.notification_3_line,
                     trailing: _controller.isNotificationGranted
                         ? Icon(
                             FlutterRemix.checkbox_circle_fill,
                             color: colorScheme.primary,
                           )
                         : null,
+                    onTap: () => _controller.requestNotificationPermission(),
                   ),
-                  M3EListItem(
-                    headlineStyle: TextStyle(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    isThreeLine: false,
-                    headline: const Text('Bluetooth Access'),
-                    leading: Icon(
-                      FlutterRemix.bluetooth_line,
-                      color: colorScheme.primary,
-                    ),
+                  buildNixCardItem(
+                    context,
+                    title: 'Bluetooth Access',
+                    icon: FlutterRemix.bluetooth_line,
                     trailing: _controller.isBluetoothGranted
                         ? Icon(
                             FlutterRemix.checkbox_circle_fill,
                             color: colorScheme.primary,
                           )
                         : null,
+                    onTap: () => _controller.requestBluetoothPermission(),
                   ),
                 ],
               ),

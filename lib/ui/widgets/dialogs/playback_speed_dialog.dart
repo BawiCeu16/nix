@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/common/nix_slider.dart';
-import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
 import 'package:nix/ui/widgets/buttons/expressive_tone_button.dart';
 import 'package:nix/providers/settings_provider.dart';
 import 'package:nix/providers/current_music_provider.dart';
@@ -57,17 +57,16 @@ class PlaybackSpeedDialog extends StatelessWidget {
         const SizedBox(height: 16),
 
         // Settings Toggles
-        CardListTile(
-          title: "Reset on New Track",
-          icon: FlutterRemix.refresh_line,
-          trailing: Switch(
-            value: settings.resetSpeedOnNewTrack,
-            onChanged: (v) => settings.setResetSpeedOnNewTrack(v),
-          ),
-          isFirst: true,
-          isLast: true,
-          onTap: () =>
-              settings.setResetSpeedOnNewTrack(!settings.resetSpeedOnNewTrack),
+        NixGroupedSection(
+          children: [
+            buildNixSwitchTile(
+              context,
+              title: "Reset on New Track",
+              icon: FlutterRemix.refresh_line,
+              value: settings.resetSpeedOnNewTrack,
+              onChanged: (v) => settings.setResetSpeedOnNewTrack(v),
+            ),
+          ],
         ),
 
         const SizedBox(height: 24),

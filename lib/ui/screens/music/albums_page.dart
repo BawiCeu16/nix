@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
+import 'package:nix/models/music/track.dart';
+import 'package:nix_design/nix_design.dart';
 import 'package:on_audio_query_forked/on_audio_query.dart';
 import 'package:provider/provider.dart';
 import 'package:nix/providers/music_provider.dart';
@@ -121,39 +123,39 @@ class _AlbumsPageState extends State<AlbumsPage> {
                         child: GridView.builder(
                           scrollCacheExtent: const .pixels(600.0),
                           padding: gridPadding,
-                      physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics(),
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 200.0,
+                                childAspectRatio: 0.72,
+                                crossAxisSpacing: 12.0,
+                                mainAxisSpacing: 12.0,
+                              ),
+                          itemCount: sortedAlbums.length,
+                          itemBuilder: (context, index) {
+                            final album = sortedAlbums[index];
+                            final firstTrackId =
+                                music.albumFirstTrackId[album.title];
+                            return AlbumCardTile(
+                              title: album.title,
+                              subtitle: album.artist,
+                              firstTrackId: firstTrackId,
+                              onTap: () => _controller.openAlbumDetails(
+                                context,
+                                album.title,
+                                album.artist,
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 200.0,
-                            childAspectRatio: 0.72,
-                            crossAxisSpacing: 12.0,
-                            mainAxisSpacing: 12.0,
-                          ),
-                      itemCount: sortedAlbums.length,
-                      itemBuilder: (context, index) {
-                        final album = sortedAlbums[index];
-                        final firstTrackId =
-                            music.albumFirstTrackId[album.title];
-                        return AlbumCardTile(
-                          title: album.title,
-                          subtitle: album.artist,
-                          firstTrackId: firstTrackId,
-                          onTap: () => _controller.openAlbumDetails(
-                            context,
-                            album.title,
-                            album.artist,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                    );
+                  },
                 );
               },
-            );
-            },
-          ),
+            ),
           ),
         );
       },
@@ -339,20 +341,17 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
                         ];
                       },
                       body: NixScrollbar(
-                        child: ListView.builder(
-                          scrollCacheExtent: const .pixels(600.0),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: CustomScrollView(
                           physics: const BouncingScrollPhysics(),
-                          itemCount: tracks.length + 2,
-                          itemBuilder: (context, index) {
-                            if (index == 0) {
-                              return NixPageHeader(
+                          slivers: [
+                            SliverToBoxAdapter(
+                              child: NixPageHeader(
                                 title: widget.albumTitle,
                                 subtitle:
                                     '${widget.albumArtist} • ${tracks.length} Tracks',
                                 customArtwork: cdWidget,
                                 actionRow: NixActionRow(
-                                  playLabel: "Play",
+                                  playLabel: 'Play',
                                   onShuffle: () => _controller.shuffleAlbum(
                                     context,
                                     tracks,
@@ -369,31 +368,26 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
                                     }
                                   },
                                 ),
-                              );
-                            }
-
-                            if (index == tracks.length + 1) {
-                              return const NixBottomSpacer();
-                            }
-
-                            final track = tracks[index - 1];
-                            return M3ETrackTile(
-                              track: track,
-                              playlistContext: tracks,
-                              isFirst: index == 1,
-                              isLast: index == tracks.length,
-                              index: index - 1,
-                              totalCount: tracks.length,
-                            );
-                          },
+                              ),
+                            ),
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              sliver: _buildAlbumTracksList(tracks),
+                            ),
+                            const NixBottomSpacer.sliver(),
+                          ],
                         ),
                       ),
                     );
                   }
 
                   // Landscape 2-column split view (>= 600px)
-                  final double leftWidth =
-                      (constraints.maxWidth * 0.38).clamp(260.0, 320.0);
+                  final double leftWidth = (constraints.maxWidth * 0.38).clamp(
+                    260.0,
+                    320.0,
+                  );
                   final double maxArtworkSize = math.max(
                     130.0,
                     leftWidth - 40.0,
@@ -479,33 +473,27 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
                               : LayoutBuilder(
                                   builder: (context, rightConstraints) =>
                                       NixScrollbar(
-                                    child: ListView.builder(
-                                      scrollCacheExtent: const .pixels(600.0),
-                                      padding:
-                                          PaddingController.centeredHorizontalPadding(
-                                            availableWidth:
-                                                rightConstraints.maxWidth,
-                                            maxContentWidth: 880.0,
-                                            minPadding: 12.0,
-                                          ),
-                                      physics: const BouncingScrollPhysics(),
-                                      itemCount: tracks.length + 1,
-                                      itemBuilder: (context, index) {
-                                        if (index == tracks.length) {
-                                          return const NixBottomSpacer();
-                                        }
-                                        final track = tracks[index];
-                                        return M3ETrackTile(
-                                          track: track,
-                                          playlistContext: tracks,
-                                          isFirst: index == 0,
-                                          isLast: index == tracks.length - 1,
-                                          index: index,
-                                          totalCount: tracks.length,
-                                        );
-                                      },
-                                    ),
-                                  ),
+                                        child: CustomScrollView(
+                                          physics:
+                                              const BouncingScrollPhysics(),
+                                          slivers: [
+                                            SliverPadding(
+                                              padding:
+                                                  PaddingController.centeredHorizontalPadding(
+                                                    availableWidth:
+                                                        rightConstraints
+                                                            .maxWidth,
+                                                    maxContentWidth: 880.0,
+                                                    minPadding: 12.0,
+                                                  ),
+                                              sliver: _buildAlbumTracksList(
+                                                tracks,
+                                              ),
+                                            ),
+                                            const NixBottomSpacer.sliver(),
+                                          ],
+                                        ),
+                                      ),
                                 ),
                         ),
                       ],
@@ -515,6 +503,29 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
               );
             },
           ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAlbumTracksList(List<dynamic> rawTracks) {
+    final tracks = rawTracks.cast<Track>();
+    return NixSliverList.builder(
+      enableContainer: false,
+      padding: EdgeInsets.zero,
+      gap: 2.5,
+      outerItemRadius: 16.0,
+      itemCount: tracks.length,
+      itemBuilder: (context, index) {
+        final track = tracks[index];
+        return M3ETrackTile(
+          key: ValueKey('album_track_${track.id}_$index'),
+          track: track,
+          playlistContext: tracks,
+          isFirst: index == 0,
+          isLast: index == tracks.length - 1,
+          index: index,
+          totalCount: tracks.length,
         );
       },
     );

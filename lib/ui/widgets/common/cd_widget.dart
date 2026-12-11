@@ -43,51 +43,48 @@ class NixCustomizableCDWidget extends StatelessWidget {
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            // CD Disc Layer
-            AnimatedSlide(
-              duration: NixDurations.slow,
-              curve: NixCurves.expressiveEmphasized,
-              offset: state == CDCoverState.halfOpen
-                  ? (splitWhenHalfOpen
-                        ? const Offset(0.28, 0)
-                        : const Offset(0.55, 0))
-                  : (state == CDCoverState.closed
-                        ? Offset(-2 / size, -2 / size)
-                        : Offset.zero),
-              child: AnimatedScale(
+            // CD Disc Layer: omit hidden disc clip/shaders entirely when jewel case is closed
+            if (state != CDCoverState.closed)
+              AnimatedSlide(
                 duration: NixDurations.slow,
                 curve: NixCurves.expressiveEmphasized,
-                scale: state == CDCoverState.fullDisc ? 1.0 : 0.94,
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: state == CDCoverState.closed ? 0.0 : 0.28,
+                offset: state == CDCoverState.halfOpen
+                    ? (splitWhenHalfOpen
+                          ? const Offset(0.28, 0)
+                          : const Offset(0.55, 0))
+                    : Offset.zero,
+                child: AnimatedScale(
+                  duration: NixDurations.slow,
+                  curve: NixCurves.expressiveEmphasized,
+                  scale: state == CDCoverState.fullDisc ? 1.0 : 0.94,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          blurRadius: 16,
+                          spreadRadius: 2,
+                          offset: const Offset(6, 6),
                         ),
-                        blurRadius: 16,
-                        spreadRadius: 2,
-                        offset: const Offset(6, 6),
-                      ),
-                    ],
-                  ),
-                  child: _SpinningDiscWrapper(
-                    isSpinning: isSpinning,
-                    resetRotation: resetRotation,
-                    rotateSpeed: rotateSpeed,
-                    baseRotationOffset: rotationAngle,
-                    child: RepaintBoundary(
-                      child: _DiscWithTexture(
-                        size: size,
-                        image: discImage,
-                        seedId: seedId,
+                      ],
+                    ),
+                    child: _SpinningDiscWrapper(
+                      isSpinning: isSpinning,
+                      resetRotation: resetRotation,
+                      rotateSpeed: rotateSpeed,
+                      baseRotationOffset: rotationAngle,
+                      child: RepaintBoundary(
+                        child: _DiscWithTexture(
+                          size: size,
+                          image: discImage,
+                          seedId: seedId,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
 
             // Cover Layer (Jewel Case)
             AnimatedSlide(
@@ -349,17 +346,23 @@ class _SpinningDiscWrapper extends StatefulWidget {
 
 class _SpinningDiscWrapperState extends State<_SpinningDiscWrapper>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
+  AnimationController? _controller;
+
+  AnimationController _ensureController() {
+    if (_controller != null) return _controller!;
+    final effectiveSpeed = widget.rotateSpeed <= 0 ? 0.1 : widget.rotateSpeed;
+    return _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: (80000 ~/ effectiveSpeed)),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    final effectiveSpeed = widget.rotateSpeed <= 0 ? 0.1 : widget.rotateSpeed;
-    _controller = AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: (80000 ~/ effectiveSpeed)),
-    );
-    if (widget.isSpinning && widget.rotateSpeed > 0) _controller.repeat();
+    if (widget.isSpinning && widget.rotateSpeed > 0) {
+      _ensureController().repeat();
+    }
   }
 
   @override
@@ -367,10 +370,14 @@ class _SpinningDiscWrapperState extends State<_SpinningDiscWrapper>
     super.didUpdateWidget(oldWidget);
     if (widget.rotateSpeed != oldWidget.rotateSpeed) {
       final effectiveSpeed = widget.rotateSpeed <= 0 ? 0.1 : widget.rotateSpeed;
-      _controller.duration = Duration(milliseconds: (80000 ~/ effectiveSpeed));
       if (widget.isSpinning && widget.rotateSpeed > 0) {
-        _controller.repeat();
-      } else {
+        final c = _ensureController();
+        c.duration = Duration(milliseconds: (80000 ~/ effectiveSpeed));
+        c.repeat();
+      } else if (_controller != null) {
+        _controller!.duration = Duration(
+          milliseconds: (80000 ~/ effectiveSpeed),
+        );
         if (widget.resetRotation) {
           _safeAnimateBack();
         } else {
@@ -379,8 +386,8 @@ class _SpinningDiscWrapperState extends State<_SpinningDiscWrapper>
       }
     } else if (widget.isSpinning != oldWidget.isSpinning) {
       if (widget.isSpinning && widget.rotateSpeed > 0) {
-        _controller.repeat();
-      } else {
+        _ensureController().repeat();
+      } else if (_controller != null) {
         if (widget.resetRotation) {
           _safeAnimateBack();
         } else {
@@ -389,16 +396,18 @@ class _SpinningDiscWrapperState extends State<_SpinningDiscWrapper>
       }
     } else if (!widget.isSpinning &&
         widget.resetRotation &&
-        !oldWidget.resetRotation) {
+        !oldWidget.resetRotation &&
+        _controller != null) {
       _safeAnimateBack();
     }
   }
 
   void _safeAnimateBack() {
-    if (_controller.value > 0.0) {
+    final c = _controller;
+    if (c != null && c.value > 0.0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _controller.animateBack(
+          c.animateBack(
             0.0,
             duration: const Duration(milliseconds: 700),
             curve: Curves.easeOutQuad,
@@ -409,28 +418,38 @@ class _SpinningDiscWrapperState extends State<_SpinningDiscWrapper>
   }
 
   void _safeStop() {
+    final c = _controller;
+    if (c == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _controller.stop();
+        c.stop();
       }
     });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = _controller;
+    if (c == null) {
+      if (widget.baseRotationOffset == 0) return widget.child;
+      return Transform.rotate(
+        angle: widget.baseRotationOffset * (math.pi / 180),
+        child: widget.child,
+      );
+    }
     return AnimatedBuilder(
-      animation: _controller,
+      animation: c,
       builder: (context, child) {
         return Transform.rotate(
           angle:
               widget.baseRotationOffset * (math.pi / 180) +
-              (_controller.value * 2 * math.pi),
+              (c.value * 2 * math.pi),
           child: child,
         );
       },

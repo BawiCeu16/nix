@@ -136,7 +136,10 @@ class _TrackImageState extends State<TrackImage> {
           final double innerPad = 12.0 * (1.0 - morphT);
           final double radiusVal = rangeProgress(a: 100.0, b: 15.0, c: morphT);
           final borderRadius = BorderRadius.circular(radiusVal);
-          final double overlayOpacity = ((morphT - 0.5) * 2.0).clamp(0.0, 1.0);
+          final double overlayOpacity =
+              ((widget.data.opacity - widget.data.queueClampedProgress) *
+                      (1.0 - widget.lyricsAnim.value))
+                  .clamp(0.0, 1.0);
 
           return AnimatedBuilder(
         animation: Listenable.merge([widget.sAnim, widget.lyricsAnim]),

@@ -4,8 +4,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:nix/providers/settings_provider.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
-import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
 import 'package:nix/services/snackbar_service.dart';
 
 class AboutPageController extends ChangeNotifier {
@@ -36,15 +36,18 @@ class AboutPageController extends ChangeNotifier {
       context: context,
       title: 'Reset to Defaults',
       children: [
-        CardListTile(
-          title: 'Reset Everything',
-          icon: FlutterRemix.restart_line,
-          isFirst: true,
-          isLast: true,
-          onTap: () {
-            settings.resetToDefaults();
-            Navigator.of(context, rootNavigator: true).pop();
-          },
+        NixGroupedSection(
+          children: [
+            buildNixCardItem(
+              context,
+              title: 'Reset Everything',
+              icon: FlutterRemix.restart_line,
+              onTap: () {
+                settings.resetToDefaults();
+                Navigator.of(context, rootNavigator: true).pop();
+              },
+            ),
+          ],
         ),
       ],
     );

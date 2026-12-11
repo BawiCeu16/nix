@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:on_audio_query_forked/on_audio_query.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
-import 'package:nix/core/motion.dart';
 import 'package:nix/providers/settings_provider.dart';
 import 'package:nix/models/settings/artwork_quality.dart';
 import 'package:nix/providers/artwork_provider.dart';
@@ -34,6 +33,9 @@ class NixArtwork extends StatelessWidget {
   /// If null, use global setting from SettingsProvider.
   final NixArtworkQuality? quality;
 
+  /// Optional explicit shape override; falls back to [SettingsProvider.artworkShape].
+  final ArtworkShape? shape;
+
   final double? width;
   final double? height;
 
@@ -44,6 +46,7 @@ class NixArtwork extends StatelessWidget {
     this.borderRadius,
     this.fit = BoxFit.cover,
     this.quality,
+    this.shape,
     this.width,
     this.height,
   });
@@ -51,9 +54,8 @@ class NixArtwork extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final shape = context.select<SettingsProvider, ArtworkShape>(
-      (s) => s.artworkShape,
-    );
+    final effectiveShape =
+        shape ?? context.select<SettingsProvider, ArtworkShape>((s) => s.artworkShape);
     final currentQuality =
         quality ??
         context.select<SettingsProvider, NixArtworkQuality>(
@@ -62,7 +64,7 @@ class NixArtwork extends StatelessWidget {
 
     // Read ArtworkProvider without subscribing to global ChangeNotifier notifications
     final artworkProv = context.read<ArtworkProvider>();
-    final double? pixelRatio = MediaQuery.maybeOf(context)?.devicePixelRatio;
+    final double? pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context);
     final int? targetCacheWidth =
         width != null &&
             width! > 0 &&
@@ -106,32 +108,27 @@ class NixArtwork extends StatelessWidget {
       content = ValueListenableBuilder<Uint8List?>(
         valueListenable: notifier,
         builder: (context, bytes, _) {
-          return AnimatedSwitcher(
-            duration: NixDurations.fast,
-            switchInCurve: NixCurves.expressiveDecelerated,
-            switchOutCurve: NixCurves.expressiveAccelerated,
-            child: bytes != null
-                ? Image.memory(
-                    bytes,
-                    key: ValueKey('art_async_${id}_${currentQuality.name}'),
-                    fit: fit,
-                    width: width,
-                    height: height,
-                    cacheWidth: targetCacheWidth,
-                    cacheHeight: targetCacheHeight,
-                    filterQuality: filterQuality,
-                    gaplessPlayback: true,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _buildFallback(colorScheme),
-                  )
-                : _buildFallback(colorScheme),
-          );
+          return bytes != null
+              ? Image.memory(
+                  bytes,
+                  key: ValueKey('art_async_${id}_${currentQuality.name}'),
+                  fit: fit,
+                  width: width,
+                  height: height,
+                  cacheWidth: targetCacheWidth,
+                  cacheHeight: targetCacheHeight,
+                  filterQuality: filterQuality,
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stackTrace) =>
+                      _buildFallback(colorScheme),
+                )
+              : _buildFallback(colorScheme);
         },
       );
     }
 
     final Widget artworkWidget = RepaintBoundary(
-      child: shape == ArtworkShape.circle
+      child: effectiveShape == ArtworkShape.circle
           ? ClipOval(child: content)
           : ClipRRect(
               borderRadius: borderRadius ?? BorderRadius.circular(12.0),

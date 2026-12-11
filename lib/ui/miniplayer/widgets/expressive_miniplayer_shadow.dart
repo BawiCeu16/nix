@@ -14,12 +14,14 @@ class ExpressiveMiniplayerShadow extends StatelessWidget {
   final Animation<double> sheetAnimation;
   final bool isVisible;
   final double shadowOpacity;
+  final double height;
 
   const ExpressiveMiniplayerShadow({
     super.key,
     required this.sheetAnimation,
     required this.isVisible,
     required this.shadowOpacity,
+    this.height = 120.0,
   });
 
   @override
@@ -50,7 +52,7 @@ class ExpressiveMiniplayerShadow extends StatelessWidget {
 
             return IgnorePointer(
               child: Container(
-                height: 120.0,
+                height: height,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

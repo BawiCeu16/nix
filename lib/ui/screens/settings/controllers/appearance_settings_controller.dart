@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
-import 'package:nix/providers/settings_provider.dart';
 import 'package:nix/models/settings/artwork_quality.dart';
+import 'package:nix/providers/settings_provider.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
-import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
 
 class AppearanceSettingsController extends ChangeNotifier {
   void showShapeDialog(BuildContext context, SettingsProvider settings) {
@@ -11,37 +11,14 @@ class AppearanceSettingsController extends ChangeNotifier {
       context: context,
       title: 'Artwork Shape',
       children: [
-        RadioGroup<ArtworkShape>(
+        NixRadioOptionList<ArtworkShape>(
           groupValue: settings.artworkShape,
-          onChanged: (shape) {
-            if (shape != null) {
-              settings.setArtworkShape(shape);
-              Navigator.of(context, rootNavigator: true).pop();
-            }
+          values: ArtworkShape.values,
+          labelBuilder: (shape) => shape.name.toUpperCase(),
+          onSelected: (shape) {
+            settings.setArtworkShape(shape);
+            Navigator.of(context, rootNavigator: true).pop();
           },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: ArtworkShape.values.map((shape) {
-              final index = ArtworkShape.values.indexOf(shape);
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom: index == ArtworkShape.values.length - 1 ? 0.0 : 2.5,
-                ),
-                child: CardListTile(
-                  title: shape.name.toUpperCase(),
-                  onTap: () {
-                    settings.setArtworkShape(shape);
-                    Navigator.of(context, rootNavigator: true).pop();
-                  },
-                  trailing: IgnorePointer(
-                    child: Radio<ArtworkShape>(value: shape),
-                  ),
-                  isFirst: index == 0,
-                  isLast: index == ArtworkShape.values.length - 1,
-                ),
-              );
-            }).toList(),
-          ),
         ),
       ],
     );
@@ -53,40 +30,15 @@ class AppearanceSettingsController extends ChangeNotifier {
       context: context,
       title: 'Artwork Quality',
       children: [
-        RadioGroup<NixArtworkQuality>(
+        NixRadioOptionList<NixArtworkQuality>(
           groupValue: settings.artworkQuality,
-          onChanged: (quality) {
-            if (quality != null) {
-              settings.setArtworkQuality(quality);
-              Navigator.of(context, rootNavigator: true).pop();
-            }
+          values: qualities,
+          labelBuilder: (quality) =>
+              quality.name[0].toUpperCase() + quality.name.substring(1),
+          onSelected: (quality) {
+            settings.setArtworkQuality(quality);
+            Navigator.of(context, rootNavigator: true).pop();
           },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: qualities.map((quality) {
-              final index = qualities.indexOf(quality);
-              final label = quality.name[0].toUpperCase() +
-                  quality.name.substring(1);
-
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom: index == qualities.length - 1 ? 0.0 : 2.5,
-                ),
-                child: CardListTile(
-                  title: label,
-                  onTap: () {
-                    settings.setArtworkQuality(quality);
-                    Navigator.of(context, rootNavigator: true).pop();
-                  },
-                  trailing: IgnorePointer(
-                    child: Radio<NixArtworkQuality>(value: quality),
-                  ),
-                  isFirst: index == 0,
-                  isLast: index == qualities.length - 1,
-                ),
-              );
-            }).toList(),
-          ),
         ),
       ],
     );
@@ -97,44 +49,16 @@ class AppearanceSettingsController extends ChangeNotifier {
       context: context,
       title: ' Accent Color Mode',
       children: [
-        RadioGroup<AccentColorMode>(
+        NixRadioOptionList<AccentColorMode>(
           groupValue: settings.accentColorMode,
-          onChanged: (mode) {
-            if (mode != null) {
-              settings.setAccentColorMode(mode);
-              Navigator.of(context, rootNavigator: true).pop();
-            }
+          values: AccentColorMode.values,
+          labelBuilder: (mode) => mode == AccentColorMode.dynamic
+              ? 'DYNAMIC (ALBUM ART)'
+              : mode.name.toUpperCase(),
+          onSelected: (mode) {
+            settings.setAccentColorMode(mode);
+            Navigator.of(context, rootNavigator: true).pop();
           },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: AccentColorMode.values.map((mode) {
-              final index = AccentColorMode.values.indexOf(mode);
-              String label = mode.name.toUpperCase();
-              if (mode == AccentColorMode.dynamic) {
-                label = "DYNAMIC (ALBUM ART)";
-              }
-
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom: index == AccentColorMode.values.length - 1
-                      ? 0.0
-                      : 2.5,
-                ),
-                child: CardListTile(
-                  title: label,
-                  onTap: () {
-                    settings.setAccentColorMode(mode);
-                    Navigator.of(context, rootNavigator: true).pop();
-                  },
-                  trailing: IgnorePointer(
-                    child: Radio<AccentColorMode>(value: mode),
-                  ),
-                  isFirst: index == 0,
-                  isLast: index == AccentColorMode.values.length - 1,
-                ),
-              );
-            }).toList(),
-          ),
         ),
       ],
     );
@@ -145,15 +69,18 @@ class AppearanceSettingsController extends ChangeNotifier {
       context: context,
       title: 'Reset Speed',
       children: [
-        CardListTile(
-          title: 'Reset',
-          icon: FlutterRemix.check_line,
-          isFirst: true,
-          isLast: true,
-          onTap: () {
-            settings.setCdRotationSpeed(20.0);
-            Navigator.of(context, rootNavigator: true).pop();
-          },
+        NixGroupedSection(
+          children: [
+            buildNixCardItem(
+              context,
+              title: 'Reset',
+              icon: FlutterRemix.check_line,
+              onTap: () {
+                settings.setCdRotationSpeed(20.0);
+                Navigator.of(context, rootNavigator: true).pop();
+              },
+            ),
+          ],
         ),
       ],
     );

@@ -13,6 +13,7 @@ import 'package:nix/providers/lyrics_provider.dart';
 import 'package:nix/models/music/track.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_remix/flutter_remix.dart';
+import 'package:nix_design/nix_design.dart' show NixListView, NixListItem;
 import 'package:nix/ui/widgets/buttons/nix_icon_button.dart';
 import 'package:nix/ui/widgets/buttons/expressive_button.dart';
 
@@ -321,7 +322,10 @@ class _LyricsSectionState extends State<LyricsSection> {
 
             return ConstrainedBox(
               constraints: BoxConstraints(maxHeight: listMaxHeight),
-              child: ListView.builder(
+              child: NixListView.builder(
+                enableContainer: false,
+                padding: EdgeInsets.zero,
+                outerItemRadius: 16.0,
                 shrinkWrap: true,
                 itemCount: results.length,
                 itemBuilder: (itemContext, index) {
@@ -333,15 +337,12 @@ class _LyricsSectionState extends State<LyricsSection> {
                       result['syncedLyrics'] != null &&
                       result['syncedLyrics'].toString().isNotEmpty;
 
-                  return ListTile(
-                    dense: isConstrained,
+                  return NixListItem(
+                    backgroundColor: Theme.of(itemContext).colorScheme.surface,
                     contentPadding: isConstrained
-                        ? const EdgeInsets.symmetric(horizontal: 8, vertical: 0)
+                        ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
                         : const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 4),
-                    visualDensity: isConstrained
-                        ? VisualDensity.compact
-                        : VisualDensity.standard,
+                            horizontal: 14, vertical: 10),
                     title: Text(
                       trackName,
                       maxLines: 1,

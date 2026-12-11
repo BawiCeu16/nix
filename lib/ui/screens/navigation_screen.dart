@@ -81,6 +81,7 @@ class _NavigationScreenState extends State<NavigationScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _controller.didChangeDependencies(context);
+    _controller.updateBottomInset(context);
   }
 
   @override
@@ -90,10 +91,27 @@ class _NavigationScreenState extends State<NavigationScreen>
     super.dispose();
   }
 
+  Widget _buildExpressiveMiniplayerShadow({double height = 120.0}) {
+    return Consumer2<SettingsProvider, CurrentMusicProvider>(
+      builder: (context, settings, music, _) {
+        final bool isVisible =
+            settings.showMiniplayerShadow &&
+            settings.miniplayerShadowStyle ==
+                MiniplayerShadowStyle.expressive &&
+            music.currentTrack != null;
+
+        return ExpressiveMiniplayerShadow(
+          sheetAnimation: _controller.animation,
+          isVisible: isVisible,
+          shadowOpacity: settings.miniplayerShadowOpacity,
+          height: height,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    _controller.updateBottomInset(context);
-
     final Size screenSize = MediaQuery.sizeOf(context);
     final bool isLandscape = screenSize.width > screenSize.height;
 
@@ -181,127 +199,121 @@ class _NavigationScreenState extends State<NavigationScreen>
                 // Main tab content + portrait NavigationBar
                 LayoutId(
                   id: _NavigationLayerSlot.content,
-                  child: SizedBox(
-                    key: const ValueKey('navigation_main_stack'),
-                    height: double.infinity,
-                    child: Stack(
-                      children: [
-                        // Background Page Content (Scales down)
-                        AnimatedBuilder(
-                          animation: _controller.animation,
-                          builder: (context, child) {
-                            return SizedBox(
-                              height:
-                                  screenSize.height -
-                                  (1 -
-                                          (_controller.animation.value)
-                                              .clamp(0.0, 1.0)) *
-                                      effectiveNavBarHeight,
-                              child: Transform.scale(
-                                scale:
-                                    (1 -
-                                            _controller.animation.value
-                                                .clamp(0.0, 1.0)) /
-                                        10 +
-                                    0.9,
+                  child: MediaQuery.removeViewPadding(
+                    context: context,
+                    removeLeft: isLandscape,
+                    child: SizedBox(
+                      key: const ValueKey('navigation_main_stack'),
+                      height: double.infinity,
+                      child: Stack(
+                        children: [
+                          // Background Page Content (Scales down only when miniplayer opens)
+                          AnimatedBuilder(
+                            animation: _controller.animation,
+                            builder: (context, child) {
+                              final double progress =
+                                  _controller.animation.value.clamp(0.0, 1.0);
+                              final Widget sizedContent = SizedBox(
+                                height:
+                                    screenSize.height -
+                                    (1 - progress) * effectiveNavBarHeight,
+                                child: child,
+                              );
+                              if (progress <= 0.001) {
+                                return sizedContent;
+                              }
+                              return Transform.scale(
+                                scale: (1 - progress) / 10 + 0.9,
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(
-                                    (_controller.animation.value * 150.0)
-                                        .clamp(0.0, 42.0),
+                                    (progress * 150.0).clamp(0.0, 42.0),
                                   ),
-                                  child: child,
+                                  child: sizedContent,
                                 ),
-                              ),
-                            );
-                          },
-                          child: IndexedStack(
-                            index: _controller.selectedIndex,
-                            children: [
-                              _controller.buildTabNavigator(
-                                context: context,
-                                index: 0,
-                                page: const HomePage(),
-                              ),
-                              _controller.buildTabNavigator(
-                                context: context,
-                                index: 1,
-                                page: const SearchPage(),
-                              ),
-                              _controller.buildTabNavigator(
-                                context: context,
-                                index: 2,
-                                page: const LibraryPage(),
-                              ),
-                              _controller.buildTabNavigator(
-                                context: context,
-                                index: 3,
-                                page: const SettingsPage(),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Bottom Navigation Bar (portrait only)
-                        if (!isLandscape)
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: AnimatedBuilder(
-                              animation: _controller.animation,
-                              builder: (context, child) {
-                                return Transform.translate(
-                                  offset: Offset(
-                                    0,
-                                    (_controller.animation.value *
-                                            (20.0 + (bottom ?? 0)))
-                                        .clamp(0, 120),
-                                  ),
-                                  child: child,
-                                );
-                              },
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
+                              );
+                            },
+                            child: RepaintBoundary(
+                              child: IndexedStack(
+                                index: _controller.selectedIndex,
                                 children: [
-                                  Consumer2<SettingsProvider,
-                                      CurrentMusicProvider>(
-                                    builder: (context, settings, music, _) {
-                                      final bool isVisible =
-                                          settings.showMiniplayerShadow &&
-                                          settings.miniplayerShadowStyle ==
-                                              MiniplayerShadowStyle
-                                                  .expressive &&
-                                          music.currentTrack != null;
-
-                                      return ExpressiveMiniplayerShadow(
-                                        sheetAnimation:
-                                            _controller.animation,
-                                        isVisible: isVisible,
-                                        shadowOpacity:
-                                            settings.miniplayerShadowOpacity,
-                                      );
-                                    },
+                                  _controller.buildTabNavigator(
+                                    context: context,
+                                    index: 0,
+                                    page: const HomePage(),
                                   ),
-                                  MediaQuery(
-                                    data: MediaQueryData(
-                                      padding: EdgeInsets.only(
-                                        bottom: bottom ?? 0,
-                                      ),
-                                    ),
-                                    child: NavigationBar(
-                                      backgroundColor: Theme.of(
-                                        context,
-                                      ).colorScheme.surface,
-                                      selectedIndex:
-                                          _controller.selectedIndex,
-                                      onDestinationSelected:
-                                          _controller.setSelectedIndex,
-                                      destinations: _navDestinations,
-                                    ),
+                                  _controller.buildTabNavigator(
+                                    context: context,
+                                    index: 1,
+                                    page: const SearchPage(),
+                                  ),
+                                  _controller.buildTabNavigator(
+                                    context: context,
+                                    index: 2,
+                                    page: const LibraryPage(),
+                                  ),
+                                  _controller.buildTabNavigator(
+                                    context: context,
+                                    index: 3,
+                                    page: const SettingsPage(),
                                   ),
                                 ],
                               ),
                             ),
                           ),
-                      ],
+
+                          // Bottom Navigation Bar (portrait only)
+                          if (!isLandscape)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: AnimatedBuilder(
+                                animation: _controller.animation,
+                                builder: (context, child) {
+                                  return Transform.translate(
+                                    offset: Offset(
+                                      0,
+                                      (_controller.animation.value *
+                                              (20.0 + (bottom ?? 0)))
+                                          .clamp(0, 120),
+                                    ),
+                                    child: child,
+                                  );
+                                },
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _buildExpressiveMiniplayerShadow(),
+                                    MediaQuery(
+                                      data: MediaQueryData(
+                                        padding: EdgeInsets.only(
+                                          bottom: bottom ?? 0,
+                                        ),
+                                      ),
+                                      child: NavigationBar(
+                                        backgroundColor: Theme.of(
+                                          context,
+                                        ).colorScheme.surface,
+                                        selectedIndex:
+                                            _controller.selectedIndex,
+                                        onDestinationSelected:
+                                            _controller.setSelectedIndex,
+                                        destinations: _navDestinations,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+
+                          // Expressive miniplayer gradient shadow in landscape
+                          if (isLandscape)
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: _buildExpressiveMiniplayerShadow(
+                                height: 120.0 + (bottom ?? 0.0),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -362,7 +374,9 @@ class _NavigationScreenState extends State<NavigationScreen>
                           animation: _controller.animation,
                           bottomInset: bottom ?? 0.0,
                           navBarHeight: isLandscape ? 0.0 : 80.0,
-                          navRailWidth: isLandscape ? 80.0 : 0.0,
+                          navRailWidth: isLandscape
+                              ? 80.0 + MediaQuery.viewPaddingOf(context).left
+                              : 0.0,
                         ),
                       );
                     },

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter_remix/flutter_remix.dart';
-import 'package:material_3_expressive/components/buttons/m3e_buttons.dart';
-import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/common/nix_section_header.dart';
 import 'package:nix/ui/widgets/common/nix_bottom_spacer.dart';
 import 'package:nix/ui/screens/settings/controllers/about_controller.dart';
+import 'package:nix_design/nix_design.dart';
 
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
@@ -102,89 +102,87 @@ class _AboutPageState extends State<AboutPage> {
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
-                child: M3EButton.filled(
-                  decoration: M3EButtonDecoration(
-                    padding: const EdgeInsets.all(15),
-                    backgroundColor: WidgetStatePropertyAll(
-                      colorScheme.primary,
-                    ),
-                    foregroundColor: WidgetStatePropertyAll(
-                      colorScheme.onPrimary,
-                    ),
-                    borderRadius: 50,
-                    hoveredRadius: 18,
-                    pressedRadius: 12,
-                    textStyle: Theme.of(context).textTheme.labelMedium,
-                  ),
+                child: NixButton.filled(
                   onPressed: () {},
-                  child: const Text("Check for update"),
+                  isExpanded: true,
+                  child: const Text('Check for update'),
                 ),
               ),
 
               const SizedBox(height: 24),
 
               const NixSectionHeader(title: 'Developer', topPadding: 24),
-              CardListTile(
-                title: 'Bawiceu',
-                subtitle: 'Developer & Designer',
-                leading: const Icon(FlutterRemix.user_4_line),
-                isFirst: true,
-                isLast: true,
-                onTap: () => _controller.launchURL(
-                  context,
-                  'https://bawiceu16.github.io/bawiceu.dev/',
-                ),
+              NixGroupedSection(
+                children: [
+                  buildNixCardItem(
+                    context,
+                    title: 'Bawiceu',
+                    subtitle: 'Developer & Designer',
+                    icon: FlutterRemix.user_4_line,
+                    onTap: () => _controller.launchURL(
+                      context,
+                      'https://bawiceu16.github.io/bawiceu.dev/',
+                    ),
+                  ),
+                ],
               ),
 
               const NixSectionHeader(
                 title: 'Support & Community',
                 topPadding: 24,
               ),
-              CardListTile(
-                title: 'Source Code',
-                icon: FlutterRemix.code_line,
-                isFirst: true,
-                onTap: () => _controller.launchURL(
-                  context,
-                  'https://github.com/BawiCeu16/nix',
-                ),
-              ),
-              const SizedBox(height: 2.5),
-              CardListTile(
-                title: 'Telegram',
-                icon: FlutterRemix.telegram_line,
-                onTap: () =>
-                    _controller.launchURL(context, 'https://t.me/bawiceuapp'),
-              ),
-              const SizedBox(height: 2.5),
-              CardListTile(
-                title: 'Report a Bug',
-                icon: FlutterRemix.bug_2_line,
-                isLast: true,
-                onTap: () => _controller.launchURL(
-                  context,
-                  'mailto:bawiceu1428@gmail.com',
-                ),
+              NixGroupedSection(
+                children: [
+                  buildNixCardItem(
+                    context,
+                    title: 'Source Code',
+                    icon: FlutterRemix.code_line,
+                    onTap: () => _controller.launchURL(
+                      context,
+                      'https://github.com/BawiCeu16/nix',
+                    ),
+                  ),
+                  buildNixCardItem(
+                    context,
+                    title: 'Telegram',
+                    icon: FlutterRemix.telegram_line,
+                    onTap: () => _controller.launchURL(
+                      context,
+                      'https://t.me/bawiceuapp',
+                    ),
+                  ),
+                  buildNixCardItem(
+                    context,
+                    title: 'Report a Bug',
+                    icon: FlutterRemix.bug_2_line,
+                    onTap: () => _controller.launchURL(
+                      context,
+                      'mailto:bawiceu1428@gmail.com',
+                    ),
+                  ),
+                ],
               ),
 
               const NixSectionHeader(title: 'Legal & Tools', topPadding: 24),
-              CardListTile(
-                title: 'Licenses',
-                icon: FlutterRemix.scales_3_line,
-                isFirst: true,
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: 'nix',
-                  applicationVersion: _controller.version,
-                ),
-              ),
-
-              const SizedBox(height: 2.5),
-              CardListTile(
-                title: 'Reset to Defaults',
-                icon: FlutterRemix.refresh_line,
-                isLast: true,
-                onTap: () => _controller.showResetDialog(context),
+              NixGroupedSection(
+                children: [
+                  buildNixCardItem(
+                    context,
+                    title: 'Licenses',
+                    icon: FlutterRemix.scales_3_line,
+                    onTap: () => showLicensePage(
+                      context: context,
+                      applicationName: 'nix',
+                      applicationVersion: _controller.version,
+                    ),
+                  ),
+                  buildNixCardItem(
+                    context,
+                    title: 'Reset to Defaults',
+                    icon: FlutterRemix.refresh_line,
+                    onTap: () => _controller.showResetDialog(context),
+                  ),
+                ],
               ),
 
               const NixBottomSpacer(),

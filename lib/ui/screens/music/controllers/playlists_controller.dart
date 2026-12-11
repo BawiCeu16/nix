@@ -5,8 +5,8 @@ import 'package:nix/models/music/playlist.dart';
 import 'package:nix/models/music/track.dart';
 import 'package:nix/providers/music_provider.dart';
 import 'package:nix/providers/current_music_provider.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
-import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
 import 'package:nix/ui/widgets/dialogs/playlist_dialogs.dart';
 import 'package:nix/ui/widgets/common/nix_playlist_cover.dart';
 import 'package:nix/ui/screens/music/playlist_view_page.dart';
@@ -79,49 +79,48 @@ class PlaylistsPageController extends ChangeNotifier {
               ),
             ),
             const SizedBox(height: 24),
-            CardListTile(
-              title: "Edit",
-              icon: FlutterRemix.edit_line,
-              isFirst: true,
-              isLast: false,
-              onTap: () {
-                Navigator.of(context, rootNavigator: true).pop();
-                editPlaylist(context, playlist);
-              },
-            ),
-            const SizedBox(height: 2),
-            CardListTile(
-              title: "Delete",
-              icon: FlutterRemix.delete_bin_line,
-              isFirst: false,
-              isLast: true,
-              onTap: () {
-                Navigator.of(context, rootNavigator: true).pop();
-                deletePlaylist(context, playlist);
-              },
+            NixGroupedSection(
+              children: [
+                buildNixCardItem(
+                  context,
+                  title: "Edit",
+                  icon: FlutterRemix.edit_line,
+                  onTap: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    editPlaylist(context, playlist);
+                  },
+                ),
+                buildNixCardItem(
+                  context,
+                  title: "Delete",
+                  icon: FlutterRemix.delete_bin_line,
+                  onTap: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    deletePlaylist(context, playlist);
+                  },
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
-                  child: CardListTile(
+                  child: buildNixCardItem(
+                    context,
                     title: "Shuffle",
                     icon: FlutterRemix.shuffle_line,
-                    isFirst: true,
-                    isLast: true,
                     onTap: () {
                       Navigator.of(context, rootNavigator: true).pop();
                       shufflePlaylist(context, playlist);
                     },
                   ),
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(width: 4),
                 Expanded(
-                  child: CardListTile(
+                  child: buildNixCardItem(
+                    context,
                     title: "Play",
                     icon: FlutterRemix.play_fill,
-                    isFirst: true,
-                    isLast: true,
                     onTap: () {
                       Navigator.of(context, rootNavigator: true).pop();
                       playPlaylist(context, playlist);

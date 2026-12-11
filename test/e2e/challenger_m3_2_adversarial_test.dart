@@ -10,6 +10,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nix_design/nix_design.dart' show NixListView;
 
 import 'package:nix/models/music/album.dart';
 import 'package:nix/models/music/artist.dart';
@@ -74,15 +75,10 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableListFinder = find.byType(ReorderableListView);
-      final reorderableWidget = tester.widget<ReorderableListView>(reorderableListFinder);
+      final reorderableListFinder = find.byType(NixListView);
+      final reorderableWidget = tester.widget<NixListView>(reorderableListFinder);
 
-      // In Flutter's onReorderItem contract with mathematical compensation:
-      // Moving Track 1 (index 0) to after Track 4 (target index 3 in a 4-item list):
-      // Flutter's onReorderItem passes (oldIndex: 0, newIndex: 3).
-      // PlaylistViewPage compensates downward reordering and passes to controller.
-      // Track 1 is successfully inserted at the bottom (index 3).
-      reorderableWidget.onReorderItem!(0, 3);
+      reorderableWidget.onReorder!(0, 3);
       await tester.pumpAndSettle();
 
       final playlistAfter = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_test');
@@ -100,13 +96,10 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableListFinder = find.byType(ReorderableListView);
-      final reorderableWidget = tester.widget<ReorderableListView>(reorderableListFinder);
+      final reorderableListFinder = find.byType(NixListView);
+      final reorderableWidget = tester.widget<NixListView>(reorderableListFinder);
 
-      // Moving Track 2 (index 1) down past Track 3 (index 2):
-      // Flutter passes onReorderItem(1, 2).
-      // With compensation, Track 2 and Track 3 swap positions correctly.
-      reorderableWidget.onReorderItem!(1, 2);
+      reorderableWidget.onReorder!(1, 2);
       await tester.pumpAndSettle();
 
       final playlistAfter = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_test');
@@ -130,12 +123,12 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableListFinder = find.byType(ReorderableListView);
-      final reorderableWidget = tester.widget<ReorderableListView>(reorderableListFinder);
+      final reorderableListFinder = find.byType(NixListView);
+      final reorderableWidget = tester.widget<NixListView>(reorderableListFinder);
 
       // Upward move: oldIndex (3) > newIndex (0), so MusicProvider does NOT decrement.
       // Result is correct.
-      reorderableWidget.onReorderItem!(3, 0);
+      reorderableWidget.onReorder!(3, 0);
       await tester.pumpAndSettle();
 
       final playlistAfter = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_test');
@@ -155,10 +148,10 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableListFinder = find.byType(ReorderableListView);
-      final reorderableWidget = tester.widget<ReorderableListView>(reorderableListFinder);
+      final reorderableListFinder = find.byType(NixListView);
+      final reorderableWidget = tester.widget<NixListView>(reorderableListFinder);
 
-      reorderableWidget.onReorderItem!(1, 0);
+      reorderableWidget.onReorder!(1, 0);
       await tester.pumpAndSettle();
 
       final playlistAfter = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_test');
@@ -178,10 +171,10 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableListFinder = find.byType(ReorderableListView);
-      final reorderableWidget = tester.widget<ReorderableListView>(reorderableListFinder);
+      final reorderableListFinder = find.byType(NixListView);
+      final reorderableWidget = tester.widget<NixListView>(reorderableListFinder);
 
-      reorderableWidget.onReorderItem!(3, 1);
+      reorderableWidget.onReorder!(3, 1);
       await tester.pumpAndSettle();
 
       final playlistAfter = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_test');
@@ -207,7 +200,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final leftScrollableFinder = find.byType(SingleChildScrollView);
-      final rightListFinder = find.byType(ListView);
+      final rightListFinder = find.byType(CustomScrollView);
 
       expect(leftScrollableFinder, findsOneWidget);
       expect(rightListFinder, findsOneWidget);
@@ -243,7 +236,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final leftScrollableFinder = find.byType(SingleChildScrollView);
-      final rightListFinder = find.byType(ListView);
+      final rightListFinder = find.byType(CustomScrollView);
 
       expect(leftScrollableFinder, findsOneWidget);
       expect(rightListFinder, findsOneWidget);
@@ -269,7 +262,7 @@ void main() {
       tester.expectNoOverflow();
     });
 
-    testWidgets('3.3 PlaylistViewPage: ReorderableListView scrolls independently', (tester) async {
+    testWidgets('3.3 PlaylistViewPage: NixListView scrolls independently', (tester) async {
       tester.setLandscape(E2EResolutions.phoneLandscapeStandard);
       await tester.pumpWidget(wrapWithE2EProviders(
         const PlaylistViewPage(playlistName: 'Long Playlist', playlistId: 'pl_long'),
@@ -278,10 +271,11 @@ void main() {
       await tester.pumpAndSettle();
 
       final leftScrollableFinder = find.byType(SingleChildScrollView);
-      final rightListFinder = find.byType(ReorderableListView);
+      final rightListFinder = find.byType(CustomScrollView);
 
       expect(leftScrollableFinder, findsOneWidget);
       expect(rightListFinder, findsOneWidget);
+      expect(find.byType(NixListView), findsOneWidget);
 
       final leftScrollable = tester.state<ScrollableState>(
         find.descendant(of: leftScrollableFinder, matching: find.byType(Scrollable)),
@@ -328,7 +322,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Scroll right column to maximum extent to bring bottom spacer into view
-      final rightListFinder = find.byType(ListView);
+      final rightListFinder = find.byType(CustomScrollView);
       await tester.drag(rightListFinder, const Offset(0, -1000));
       await tester.pumpAndSettle();
 
@@ -349,7 +343,7 @@ void main() {
       tester.expectNoOverflow();
     });
 
-    testWidgets('4.2 PlaylistViewPage: footer NixBottomSpacer renders in ReorderableListView', (tester) async {
+    testWidgets('4.2 PlaylistViewPage: footer NixBottomSpacer renders below NixListView', (tester) async {
       tester.setLandscape(E2EResolutions.phoneLandscapeStandard);
       await tester.pumpWidget(wrapWithE2EProviders(
         const PlaylistViewPage(playlistName: 'Long Playlist', playlistId: 'pl_long'),
@@ -358,13 +352,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Scroll right column to bottom
-      final rightListFinder = find.byType(ReorderableListView);
+      final rightListFinder = find.byType(CustomScrollView);
       await tester.drag(rightListFinder, const Offset(0, -1000));
       await tester.pumpAndSettle();
 
-      // In landscape, footer is NixBottomSpacer(key: ValueKey('padding'))
       final footerSpacer = find.byKey(const ValueKey('padding'));
-      expect(footerSpacer, findsOneWidget, reason: 'Footer NixBottomSpacer must exist in ReorderableListView');
+      expect(footerSpacer, findsOneWidget, reason: 'Footer NixBottomSpacer must exist in PlaylistViewPage');
 
       tester.expectNoOverflow();
     });

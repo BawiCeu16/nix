@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter_remix/flutter_remix.dart';
-import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/common/nix_section_header.dart';
 import 'package:nix/ui/widgets/common/nix_bottom_spacer.dart';
 import 'package:nix/ui/screens/settings/controllers/settings_controller.dart';
@@ -49,44 +49,50 @@ class _SettingsPageState extends State<SettingsPage> {
             bottom: 8.0,
             builder: (context, padding) => ListView(
               padding: padding,
-            physics: const BouncingScrollPhysics(),
-            children: [
-              CardListTile(
-                title: 'Appearance',
-                icon: FlutterRemix.palette_line,
-                isFirst: true,
-                onTap: () => _controller.openAppearance(context),
-              ),
-              const SizedBox(height: 2.5),
-              CardListTile(
-                title: 'Playback',
-                icon: FlutterRemix.play_circle_line,
-                onTap: () => _controller.openPlayback(context),
-              ),
-              const SizedBox(height: 2.5),
-              CardListTile(
-                title: 'Gestures',
-                icon: FlutterRemix.fingerprint_line,
-                onTap: () => _controller.openGestures(context),
-              ),
-              const SizedBox(height: 2.5),
-              CardListTile(
-                title: 'Library',
-                icon: FlutterRemix.folder_music_line,
-                isLast: true,
-                onTap: () => _controller.openLibrary(context),
-              ),
-              const NixSectionHeader(title: 'About', topPadding: 24),
-              CardListTile(
-                title: 'About nix',
-                icon: FlutterRemix.information_line,
-                isFirst: true,
-                isLast: true,
-                onTap: () => _controller.openAbout(context),
-              ),
-              const NixBottomSpacer(),
-            ],
-          ),
+              physics: const BouncingScrollPhysics(),
+              children: [
+                NixGroupedSection(
+                  children: [
+                    buildNixCardItem(
+                      context,
+                      title: 'Appearance',
+                      icon: FlutterRemix.palette_line,
+                      onTap: () => _controller.openAppearance(context),
+                    ),
+                    buildNixCardItem(
+                      context,
+                      title: 'Playback',
+                      icon: FlutterRemix.play_circle_line,
+                      onTap: () => _controller.openPlayback(context),
+                    ),
+                    buildNixCardItem(
+                      context,
+                      title: 'Gestures',
+                      icon: FlutterRemix.fingerprint_line,
+                      onTap: () => _controller.openGestures(context),
+                    ),
+                    buildNixCardItem(
+                      context,
+                      title: 'Library',
+                      icon: FlutterRemix.folder_music_line,
+                      onTap: () => _controller.openLibrary(context),
+                    ),
+                  ],
+                ),
+                const NixSectionHeader(title: 'About', topPadding: 24),
+                NixGroupedSection(
+                  children: [
+                    buildNixCardItem(
+                      context,
+                      title: 'About nix',
+                      icon: FlutterRemix.information_line,
+                      onTap: () => _controller.openAbout(context),
+                    ),
+                  ],
+                ),
+                const NixBottomSpacer(),
+              ],
+            ),
           ),
         );
       },

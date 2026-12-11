@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:on_audio_query_forked/on_audio_query.dart';
 import 'package:provider/provider.dart';
+import 'package:nix/models/music/track.dart';
 import 'package:nix/providers/current_music_provider.dart';
 import 'package:nix/providers/settings_provider.dart';
 import 'package:nix/ui/widgets/common/nix_artwork.dart';
@@ -13,24 +14,34 @@ class NixUpNextIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
-    if (!settings.upNextIndicator) return const SizedBox();
+    if (data.opacity <= 0.0) return const SizedBox.shrink();
 
-    final musicProvider = context.watch<CurrentMusicProvider>();
-    if (musicProvider.isRepeatOne) return const SizedBox();
+    final upNextConfig = context
+        .select<SettingsProvider, ({bool enabled, int triggerTime})>(
+          (s) => (enabled: s.upNextIndicator, triggerTime: s.upNextIndicatorTime),
+        );
+    if (!upNextConfig.enabled) return const SizedBox.shrink();
 
-    final nextTrack = musicProvider.nextTrack;
-    if (nextTrack == null) return const SizedBox();
+    final playerState = context
+        .select<CurrentMusicProvider, ({bool isRepeatOne, Track? nextTrack})>(
+          (m) => (isRepeatOne: m.isRepeatOne, nextTrack: m.nextTrack),
+        );
+    final nextTrack = playerState.nextTrack;
+    if (playerState.isRepeatOne || nextTrack == null) {
+      return const SizedBox.shrink();
+    }
+
+    final musicProvider = context.read<CurrentMusicProvider>();
 
     return StreamBuilder<Duration>(
       stream: musicProvider.positionStream,
       builder: (context, snapshot) {
-        if (musicProvider.isRepeatOne) return const SizedBox();
+        if (musicProvider.isRepeatOne) return const SizedBox.shrink();
         final position = snapshot.data ?? Duration.zero;
         final duration = musicProvider.duration ?? Duration.zero;
 
         final remaining = duration.inSeconds - position.inSeconds;
-        final triggerTime = settings.upNextIndicatorTime;
+        final triggerTime = upNextConfig.triggerTime;
 
         // Calculate opacity based on proximity to end and expansion progress
         // Only show if remaining time is less than or equal to trigger time

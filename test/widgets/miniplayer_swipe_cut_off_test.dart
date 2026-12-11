@@ -3,6 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nix/ui/miniplayer/controllers/now_playing_controller.dart';
 import 'package:nix/ui/miniplayer/now_playing.dart';
+import 'package:nix/ui/miniplayer/widgets/player_controls.dart';
+import 'package:nix/ui/miniplayer/widgets/track_image.dart';
+import 'package:nix/ui/miniplayer/widgets/track_info.dart';
+import 'package:nix/ui/screens/navigation_screen.dart';
+
+import '../e2e/e2e_test_harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -498,6 +504,135 @@ void main() {
       controller.swipeFadeAnim.dispose();
       sheetController.dispose();
     });
+  });
+
+  group('Landscape Miniplayer Dynamic SwipeFadeMask Position Tests', () {
+    late E2ETestContext ctx;
+
+    setUp(() async {
+      final tracks = E2EFixtures.createTrackList(4);
+      ctx = await setUpE2ETest(
+        initialTracks: tracks,
+        initialPlaylists: [E2EFixtures.createPlaylist(tracks: tracks)],
+      );
+      ctx.currentMusicProvider.setTrackForTest(
+        tracks.first,
+        playlist: ctx.musicProvider.playlists.first,
+      );
+    });
+
+    tearDown(() async {
+      await tearDownE2ETest(ctx);
+    });
+
+    for (final viewport in [
+      const Size(560, 360),
+      const Size(844, 390),
+      const Size(1280, 800),
+    ]) {
+      testWidgets(
+        'adapts fade bounds dynamically without cutting off resting text on ${viewport.width.toInt()}x${viewport.height.toInt()}',
+        (tester) async {
+          tester.setLandscape(viewport);
+          await tester.pumpWidget(
+            wrapWithE2EProviders(const NavigationScreen(), ctx),
+          );
+          await tester.pumpAndSettle();
+
+          final Rect restingInfoRect = tester.getRect(find.byType(TrackInfo));
+          final Rect artSlotRect = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(TrackImage).first,
+                  matching: find.byType(SizedBox),
+                )
+                .first,
+          );
+          final Rect controlsRect =
+              tester.getRect(find.byType(PlayerControls));
+
+          // Visible artwork is inset inside 82x82 slot by innerPad = 12.0
+          final double visibleArtRight = artSlotRect.right - 12.0;
+
+          final SwipeFadeMask restingMask = tester.widget<SwipeFadeMask>(
+            find.descendant(
+              of: find.byType(NowPlaying),
+              matching: find.byType(SwipeFadeMask),
+            ),
+          );
+          expect(restingMask.enabled, isFalse);
+
+          // Begin horizontal swipe on TrackInfo (cross drag slop, stay mid-drag)
+          final gesture = await tester.startGesture(restingInfoRect.center);
+          await gesture.moveBy(const Offset(-25.0, 0.0));
+          await tester.pump();
+          await gesture.moveBy(const Offset(-60.0, 0.0));
+          await tester.pump(const Duration(milliseconds: 200));
+
+          final SwipeFadeMask activeMask = tester.widget<SwipeFadeMask>(
+            find.descendant(
+              of: find.byType(NowPlaying),
+              matching: find.byType(SwipeFadeMask),
+            ),
+          );
+          expect(activeMask.enabled, isTrue);
+          expect(activeMask.leftInset, equals(0.0));
+          expect(activeMask.rightInset, equals(0.0));
+          expect(activeMask.hPadding, equals(0.0));
+          expect(activeMask.marginH, equals(0.0));
+          expect(activeMask.leftFadeWidth, isNotNull);
+          expect(activeMask.rightFadeWidth, isNotNull);
+          expect(activeMask.leftFadeWidth!, greaterThanOrEqualTo(10.0));
+          expect(activeMask.rightFadeWidth!, greaterThanOrEqualTo(10.0));
+
+          // Mask bounds must sit flush in artwork/controls gap & not shift TrackInfo width
+          final Rect maskRect = tester.getRect(
+            find.descendant(
+              of: find.byType(NowPlaying),
+              matching: find.byType(SwipeFadeMask),
+            ),
+          );
+          expect(maskRect.left, closeTo(visibleArtRight, 0.5));
+          expect(maskRect.right, closeTo(controlsRect.left - 2.0, 0.5));
+          expect(maskRect.left, greaterThanOrEqualTo(visibleArtRight - 0.5));
+          expect(maskRect.right, lessThan(controlsRect.left));
+
+          final Rect swipingInfoRect = tester.getRect(find.byType(TrackInfo));
+          expect(swipingInfoRect.left, closeTo(restingInfoRect.left, 0.5));
+          expect(swipingInfoRect.width, closeTo(restingInfoRect.width, 0.5));
+
+          await gesture.cancel();
+          await tester.pumpAndSettle();
+        },
+      );
+    }
+
+    testWidgets(
+      'RenderSwipeFadeMask paints safely at narrow widths with proportional fade scaling',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: Scaffold(
+              body: SwipeFadeMask(
+                enabled: true,
+                fadeProgress: 1.0,
+                hPadding: 0.0,
+                marginH: 0.0,
+                leftInset: 0.0,
+                rightInset: 0.0,
+                leftFadeWidth: 28.0,
+                rightFadeWidth: 28.0,
+                child: SizedBox(width: 40, height: 58, child: Text('Tiny')),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Tiny'), findsOneWidget);
+      },
+    );
   });
 }
 

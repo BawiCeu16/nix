@@ -18,7 +18,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nix_design/nix_design.dart' show NixWaveSlider;
+import 'package:nix_design/nix_design.dart' show NixListView, NixWaveSlider;
 
 import 'package:nix/models/music/album.dart';
 import 'package:nix/models/music/artist.dart';
@@ -889,7 +889,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final reorderableList = find.byType(ReorderableListView);
+        final reorderableList = find.byType(NixListView);
         if (reorderableList.evaluate().isNotEmpty) {
           tester.expectNoOverflow();
         }

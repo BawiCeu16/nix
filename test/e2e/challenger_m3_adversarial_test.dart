@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nix_design/nix_design.dart' show NixListView, NixSliverList;
 import 'package:nix/models/music/album.dart';
 import 'package:nix/models/music/artist.dart';
 import 'package:nix/models/music/playlist.dart';
@@ -91,7 +92,7 @@ void main() {
         expect(leftBox.size.width, closeTo(expectedWidth, 1.0));
 
         // Test scrolling both columns without throwing
-        await tester.fling(find.byType(ListView).first, const Offset(0, -300), 800);
+        await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
@@ -144,7 +145,7 @@ void main() {
         expect(leftBox.size.width, closeTo(expectedWidth, 1.0));
 
         // Scroll tracklist and left pane
-        await tester.fling(find.byType(ListView).first, const Offset(0, -300), 800);
+        await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
@@ -182,7 +183,7 @@ void main() {
         tester.expectNoOverflow();
 
         expect(find.byType(BackButton), findsOneWidget);
-        expect(find.byType(ReorderableListView), findsOneWidget);
+        expect(find.byType(NixListView), findsOneWidget);
 
         // Verify left column width constraint (clamped between 260 and 320)
         final expectedWidth = (size.width * 0.38).clamp(260.0, 320.0);
@@ -192,7 +193,7 @@ void main() {
         expect(leftBox.size.width, closeTo(expectedWidth, 1.0));
 
         // Scroll both columns
-        await tester.fling(find.byType(ReorderableListView).first, const Offset(0, -300), 800);
+        await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
@@ -243,7 +244,7 @@ void main() {
       expect(find.byType(NestedScrollView), findsNothing);
       expect(find.byType(BackButton), findsOneWidget);
       expect(find.byType(VerticalDivider), findsOneWidget);
-      expect(find.byType(ListView), findsOneWidget);
+      expect(find.byType(NixSliverList), findsOneWidget);
     });
 
     testWidgets('ArtistTracksPage switches layout precisely at 600px breakpoint', (tester) async {
@@ -266,7 +267,7 @@ void main() {
 
       expect(find.byType(NestedScrollView), findsNothing);
       expect(find.byType(BackButton), findsOneWidget);
-      expect(find.byType(ListView), findsOneWidget);
+      expect(find.byType(NixSliverList), findsOneWidget);
     });
 
     testWidgets('PlaylistViewPage switches layout precisely at 600px breakpoint', (tester) async {
@@ -294,7 +295,7 @@ void main() {
       expect(find.byType(SliverAppBar), findsNothing);
       expect(find.byType(BackButton), findsOneWidget);
       expect(find.byType(VerticalDivider), findsOneWidget);
-      expect(find.byType(ReorderableListView), findsOneWidget);
+      expect(find.byType(NixListView), findsOneWidget);
     });
   });
 
@@ -534,7 +535,7 @@ void main() {
       await tester.pumpAndSettle();
       tester.expectNoOverflow();
 
-      final reorderableList = find.byType(ReorderableListView);
+      final reorderableList = find.byType(NixListView);
       expect(reorderableList, findsOneWidget);
 
       // Test tapping track tile

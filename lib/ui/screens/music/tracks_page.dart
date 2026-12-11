@@ -110,9 +110,7 @@ class _TracksPageState extends State<TracksPage> {
                   child: M3ETrackList(
                     tracks: sortedTracks,
                     playlistContext: sortedTracks,
-                    decoration: M3ETrackList.defaultDecoration.copyWith(
-                      margin: padding,
-                    ),
+                    padding: padding,
                   ),
                 ),
               ),

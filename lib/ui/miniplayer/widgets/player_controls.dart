@@ -1,10 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:nix/core/format.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:nix/core/motion.dart';
 import 'package:nix/providers/current_music_provider.dart';
 import 'package:nix_design/nix_design.dart';
 import 'package:nix/core/math_utils.dart';
@@ -25,6 +25,10 @@ class PlayerControls extends StatelessWidget {
   final VoidCallback? onNext;
   final VoidCallback? onPrevious;
   final bool isLandscape;
+  final double landscapeProgress;
+  final double? expandedLandscapeWidth;
+  final double? expandedLandscapeFabSize;
+  final double? expandedLandscapeSliderHeight;
 
   const PlayerControls({
     super.key,
@@ -41,6 +45,10 @@ class PlayerControls extends StatelessWidget {
     this.onNext,
     this.onPrevious,
     this.isLandscape = false,
+    this.landscapeProgress = 1.0,
+    this.expandedLandscapeWidth,
+    this.expandedLandscapeFabSize,
+    this.expandedLandscapeSliderHeight,
   });
 
   @override
@@ -51,60 +59,222 @@ class PlayerControls extends StatelessWidget {
     final currentMusic = context.read<CurrentMusicProvider>();
 
     if (isLandscape) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: _PlayerSlider(
-              currentMusic: currentMusic,
-              duration: duration,
-              onSecondary: onSecondary,
-            ),
+      final double morphT = landscapeProgress.clamp(0.0, 1.0);
+      final double targetFabSize = expandedLandscapeFabSize ?? 80.0;
+      final double expandedIconScale =
+          ((targetFabSize - 56.0) / 24.0).clamp(0.0, 1.0);
+      final double fabProgress =
+          data.progress > 1.0 ? data.reverseClampedProgress : morphT;
+      final double effectiveTargetFab =
+          targetFabSize - (8.0 * lyricsAnim.value * expandedIconScale);
+      final double fabSize = rangeProgress(
+        a: 60.0,
+        b: effectiveTargetFab,
+        c: fabProgress,
+      );
+      final double playIconSize = rangeProgress(
+        a: 32.0,
+        b: rangeProgress(
+          a: 32.0,
+          b: 46.0 - (5.0 * lyricsAnim.value),
+          c: expandedIconScale,
+        ),
+        c: fabProgress,
+      );
+      final double skipIconSize = rangeProgress(
+        a: 32.0,
+        b: 36.0,
+        c: expandedIconScale,
+      );
+      final double revealT = data.fastOpacity;
+      final double skipSpread = 28.0 * (1.0 - revealT);
+      final double sliderSlotHeight = expandedLandscapeSliderHeight ?? 60.0;
+
+      final Widget fab = SizedBox(
+        height: fabSize,
+        width: fabSize,
+        child: FloatingActionButton(
+          onPressed: onTogglePlay,
+          elevation: 0,
+          focusElevation: 0,
+          hoverElevation: 0,
+          highlightElevation: 0,
+          disabledElevation: 0,
+          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(100.0),
           ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+          child: AnimatedIcon(
+            progress: playPauseAnim,
+            icon: AnimatedIcons.play_pause,
+            size: playIconSize,
+          ),
+        ),
+      );
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final double targetWidth =
+              expandedLandscapeWidth ??
+              (constraints.hasBoundedWidth ? constraints.maxWidth : 360.0);
+          final double sliderInnerWidth = math.max(0.0, targetWidth - 32.0);
+          final double boundedHeight = constraints.hasBoundedHeight
+              ? constraints.maxHeight
+              : 120.0;
+
+          if (!constraints.hasBoundedHeight) {
+            // Standalone unbounded vertical column fallback (e.g. unit test)
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                BouncingSkipButton.previous(
-                  iconSize: 32.0,
-                  icon: FlutterRemix.skip_back_fill,
-                  color: onSecondary,
-                  onPressed: onPrevious ?? () => currentMusic.playPrevious(),
-                ),
-                const SizedBox(width: 24),
-                SizedBox(
-                  height: 56,
-                  width: 56,
-                  child: FloatingActionButton(
-                    onPressed: onTogglePlay,
-                    elevation: 0,
-                    backgroundColor:
-                        Theme.of(context).colorScheme.primaryContainer,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(100.0),
+                if (revealT > 0.01)
+                  Opacity(
+                    opacity: revealT,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: _PlayerSlider(
+                        currentMusic: currentMusic,
+                        duration: duration,
+                        onSecondary: onSecondary,
+                      ),
                     ),
-                    child: AnimatedIcon(
-                      progress: playPauseAnim,
-                      icon: AnimatedIcons.play_pause,
-                      size: 32.0,
+                  ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Opacity(
+                        opacity: revealT,
+                        child: BouncingSkipButton.previous(
+                          iconSize: 32.0,
+                          icon: FlutterRemix.skip_back_fill,
+                          color: onSecondary,
+                          onPressed:
+                              onPrevious ?? () => currentMusic.playPrevious(),
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      fab,
+                      const SizedBox(width: 24),
+                      Opacity(
+                        opacity: revealT,
+                        child: BouncingSkipButton.next(
+                          iconSize: 32.0,
+                          icon: FlutterRemix.skip_forward_fill,
+                          color: onSecondary,
+                          onPressed: onNext ?? () => currentMusic.playNext(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
+
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // Seekbar glides/fades cleanly above the centered playback row
+              if (revealT > 0.01)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: math.min(boundedHeight, sliderSlotHeight),
+                  child: Opacity(
+                    opacity: revealT,
+                    child: Transform.translate(
+                      offset: Offset(0, 16.0 * (1.0 - revealT)),
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minWidth: targetWidth,
+                        maxWidth: targetWidth,
+                        minHeight: sliderSlotHeight,
+                        maxHeight: sliderSlotHeight,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: SizedBox(
+                            height: sliderSlotHeight,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.topCenter,
+                              child: SizedBox(
+                                width: sliderInnerWidth,
+                                child: _PlayerSlider(
+                                  currentMusic: currentMusic,
+                                  duration: duration,
+                                  onSecondary: onSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 24),
-                BouncingSkipButton.next(
-                  iconSize: 32.0,
-                  icon: FlutterRemix.skip_forward_fill,
-                  color: onSecondary,
-                  onPressed: onNext ?? () => currentMusic.playNext(),
-                ),
-              ],
-            ),
-          ),
-        ],
+
+              // Play FAB anchored bottomCenter so Rect.lerp glides it straight into [Prev | Play | Next]
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: fabSize,
+                child: revealT <= 0.01
+                    ? Center(child: fab)
+                    : OverflowBox(
+                        alignment: Alignment.bottomCenter,
+                        minWidth: targetWidth,
+                        maxWidth: targetWidth,
+                        minHeight: fabSize,
+                        maxHeight: fabSize,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Opacity(
+                                opacity: revealT,
+                                child: Transform.translate(
+                                  offset: Offset(skipSpread, 0),
+                                  child: BouncingSkipButton.previous(
+                                    iconSize: skipIconSize,
+                                    icon: FlutterRemix.skip_back_fill,
+                                    color: onSecondary,
+                                    onPressed:
+                                        onPrevious ??
+                                        () => currentMusic.playPrevious(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 24),
+                              fab,
+                              const SizedBox(width: 24),
+                              Opacity(
+                                opacity: revealT,
+                                child: Transform.translate(
+                                  offset: Offset(-skipSpread, 0),
+                                  child: BouncingSkipButton.next(
+                                    iconSize: skipIconSize,
+                                    icon: FlutterRemix.skip_forward_fill,
+                                    color: onSecondary,
+                                    onPressed:
+                                        onNext ?? () => currentMusic.playNext(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+            ],
+          );
+        },
       );
     }
 
@@ -391,28 +561,19 @@ class _PlayerSliderState extends State<_PlayerSlider> {
                     : realSeconds)
                 .clamp(0.0, totalSeconds);
 
-            return TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: targetSeconds, end: targetSeconds),
-              duration: _isDragging || !isPlaying
-                  ? Duration.zero
-                  : NixDurations.fast,
-              curve: Curves.linear,
-              builder: (context, animSeconds, child) {
-                return NixWaveSlider.music(
-                  value: animSeconds.clamp(0.0, totalSeconds),
-                  max: totalSeconds,
-                  isPlaying: isPlaying,
-                  height: 36.0,
-                  activeColor: colorScheme.primary,
-                  thumbColor: colorScheme.primary,
-                  inactiveColor: colorScheme.primary.withValues(alpha: .3),
-                  timestampStyle: timestampStyle,
-                  formatDuration: (d) => d.shortFormat(),
-                  onChangeStart: _onSliderChangeStart,
-                  onChanged: (sec) => _onSliderChanged(sec, dur),
-                  onChangeEnd: (sec) => _onSliderChangeEnd(sec, dur),
-                );
-              },
+            return NixWaveSlider.music(
+              value: targetSeconds,
+              max: totalSeconds,
+              isPlaying: isPlaying,
+              height: 36.0,
+              activeColor: colorScheme.primary,
+              thumbColor: colorScheme.primary,
+              inactiveColor: colorScheme.primary.withValues(alpha: .3),
+              timestampStyle: timestampStyle,
+              formatDuration: (d) => d.shortFormat(),
+              onChangeStart: _onSliderChangeStart,
+              onChanged: (sec) => _onSliderChanged(sec, dur),
+              onChangeEnd: (sec) => _onSliderChangeEnd(sec, dur),
             );
           },
         );

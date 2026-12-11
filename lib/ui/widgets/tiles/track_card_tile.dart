@@ -23,6 +23,10 @@ class TrackCardTile extends StatelessWidget {
       (s) => s.resumeFromPlayedDuration,
     );
 
+    final totalDurationStr = Duration(
+      milliseconds: track.duration,
+    ).shortFormat();
+
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.none,
@@ -59,29 +63,35 @@ class TrackCardTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 1),
-                ValueListenableBuilder<Box<int>>(
-                  valueListenable: Hive.box<int>(
-                    HiveKeys.trackPositionsBox,
-                  ).listenable(keys: [track.id]),
-                  builder: (context, box, _) {
-                    final savedMs = showResume ? box.get(track.id) : null;
-                    final totalDurationStr = Duration(
-                      milliseconds: track.duration,
-                    ).shortFormat();
-                    final durationStr = savedMs != null
-                        ? '${Duration(milliseconds: savedMs).shortFormat()} / $totalDurationStr'
-                        : totalDurationStr;
+                showResume
+                    ? ValueListenableBuilder<Box<int>>(
+                        valueListenable: Hive.box<int>(
+                          HiveKeys.trackPositionsBox,
+                        ).listenable(keys: [track.id]),
+                        builder: (context, box, _) {
+                          final savedMs = box.get(track.id);
+                          final durationStr = savedMs != null
+                              ? '${Duration(milliseconds: savedMs).shortFormat()} / $totalDurationStr'
+                              : totalDurationStr;
 
-                    return Text(
-                      '${track.artist} • $durationStr',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
+                          return Text(
+                            '${track.artist} • $durationStr',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          );
+                        },
+                      )
+                    : Text(
+                        '${track.artist} • $totalDurationStr',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    );
-                  },
-                ),
               ],
             ),
           ),

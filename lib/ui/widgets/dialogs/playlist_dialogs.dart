@@ -3,8 +3,8 @@ import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 import 'package:nix/models/music/track.dart';
 import 'package:nix/providers/music_provider.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
-import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
 import 'package:nix/ui/widgets/buttons/expressive_button.dart';
 import 'package:nix/ui/widgets/buttons/expressive_tone_button.dart';
 import 'package:nix/services/snackbar_service.dart';
@@ -135,40 +135,33 @@ class PlaylistDialogs {
             child: Center(child: Text("No playlists found.")),
           )
         else
-          ...playlists.map((playlist) {
-            final isFirst = playlist == playlists.first;
-            final isLast = playlist == playlists.last;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CardListTile(
-                  title: playlist.name,
-                  icon: FlutterRemix.play_list_add_line,
-                  isFirst: isFirst,
-                  isLast: isLast,
-                  onTap: () async {
-                    final success = await music.addTrackToPlaylist(
-                      playlist.id,
-                      track,
-                    );
-                    if (context.mounted) {
-                      Navigator.of(context, rootNavigator: true).pop();
-                      if (success) {
-                        context.showSuccessSnackBar(
-                          'Added to ${playlist.name}',
-                        );
-                      } else {
-                        context.showErrorSnackBar(
-                          'Already in ${playlist.name}',
-                        );
-                      }
+          NixGroupedSection(
+            children: playlists.map((playlist) {
+              return buildNixCardItem(
+                context,
+                title: playlist.name,
+                icon: FlutterRemix.play_list_add_line,
+                onTap: () async {
+                  final success = await music.addTrackToPlaylist(
+                    playlist.id,
+                    track,
+                  );
+                  if (context.mounted) {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    if (success) {
+                      context.showSuccessSnackBar(
+                        'Added to ${playlist.name}',
+                      );
+                    } else {
+                      context.showErrorSnackBar(
+                        'Already in ${playlist.name}',
+                      );
                     }
-                  },
-                ),
-                if (!isLast) const SizedBox(height: 2.5),
-              ],
-            );
-          }),
+                  }
+                },
+              );
+            }).toList(),
+          ),
         const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,

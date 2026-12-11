@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nix/ui/miniplayer/now_playing.dart';
 import 'package:nix/ui/miniplayer/widgets/player_controls.dart';
 import 'package:nix/ui/miniplayer/widgets/queue_view.dart';
 import 'package:nix/ui/miniplayer/widgets/track_image.dart';
+import 'package:nix/ui/miniplayer/widgets/track_info.dart';
 import 'package:nix/ui/screens/main/home_page.dart';
 import 'package:nix/ui/screens/main/library_page.dart';
 import 'package:nix/ui/screens/main/search_page.dart';
@@ -14,8 +16,9 @@ import 'package:nix/ui/screens/settings/about_page.dart';
 import 'package:nix/ui/screens/settings/settings_page.dart';
 import 'package:nix/ui/screens/stats_page.dart';
 import 'package:nix/ui/widgets/common/nix_page_header.dart';
-import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
+import 'package:nix/ui/widgets/common/nix_section_header.dart';
 import 'package:nix/ui/widgets/tiles/m3e_track_tile.dart';
+import 'package:nix_design/nix_design.dart' show NixListItem;
 
 import '../e2e/e2e_test_harness.dart';
 
@@ -220,11 +223,14 @@ void main() {
         );
         final AnimationController anim = nowPlayingWidget.animation;
 
-        // Collapsed (0.0): clears NavigationRail exact width & renders 82px pill artwork
+        // Collapsed (0.0): clears NavigationRail & renders single TrackImage/TrackInfo/PlayerControls
         expect(
           tester.getRect(find.byType(NowPlaying)).left,
           closeTo(tester.getRect(find.byType(NavigationRail)).right, 0.5),
         );
+        expect(find.byType(TrackImage), findsOneWidget);
+        expect(find.byType(TrackInfo), findsOneWidget);
+        expect(find.byType(PlayerControls), findsOneWidget);
         final collapsedArtRect = tester.getRect(
           find
               .descendant(
@@ -234,10 +240,17 @@ void main() {
               .first,
         );
         expect(collapsedArtRect.width, closeTo(82.0, 0.5));
+        final collapsedInfoRect = tester.getRect(find.byType(TrackInfo));
+        final collapsedCtrlRect = tester.getRect(find.byType(PlayerControls));
+        expect(collapsedCtrlRect.width, closeTo(60.0, 0.5));
+        expect(collapsedCtrlRect.height, closeTo(60.0, 0.5));
 
-        // Mid-transition (0.5): sheet container & artwork resize continuously (no instant pop-in)
+        // Mid-transition (0.5): sheet, artwork, info, and controls morph continuously (no pop-in)
         anim.value = 0.5;
         await tester.pump();
+        expect(find.byType(TrackImage), findsOneWidget);
+        expect(find.byType(TrackInfo), findsOneWidget);
+        expect(find.byType(PlayerControls), findsOneWidget);
         final midSheetRect = tester.getRect(
           find
               .descendant(
@@ -258,16 +271,22 @@ void main() {
         );
         expect(midArtRect.width, greaterThan(150.0));
         expect(midArtRect.width, lessThan(300.0));
+        final midInfoRect = tester.getRect(find.byType(TrackInfo));
+        final midCtrlRect = tester.getRect(find.byType(PlayerControls));
+        expect(midCtrlRect.width, greaterThan(collapsedCtrlRect.width + 40.0));
         tester.expectNoOverflow();
 
         // Expanded (1.0): covers full 0..844 width above navigation layer
         anim.value = 1.0;
         await tester.pumpAndSettle();
+        expect(find.byType(TrackImage), findsOneWidget);
+        expect(find.byType(TrackInfo), findsOneWidget);
+        expect(find.byType(PlayerControls), findsOneWidget);
         final expandedNpRect = tester.getRect(find.byType(NowPlaying));
         expect(expandedNpRect.left, closeTo(0.0, 0.5));
         expect(expandedNpRect.width, closeTo(844.0, 0.5));
 
-        // Artwork centered in exact left half (x ~ 211), controls in right half (x ~ 633)
+        // Artwork centered in exact left half (x ~ 211), title & controls in right half (x ~ 633)
         final artRect = tester.getRect(
           find
               .descendant(
@@ -277,8 +296,18 @@ void main() {
               .first,
         );
         expect(artRect.center.dx, closeTo(844.0 * 0.25, 2.0));
+        final expandedInfoRect = tester.getRect(find.byType(TrackInfo));
+        expect(expandedInfoRect.center.dx, closeTo(844.0 * 0.75, 2.0));
+        expect(midInfoRect.center.dy, lessThan(collapsedInfoRect.center.dy));
+        expect(
+          midInfoRect.center.dy,
+          greaterThan(expandedInfoRect.center.dy),
+        );
         final ctrlRect = tester.getRect(find.byType(PlayerControls));
         expect(ctrlRect.center.dx, closeTo(844.0 * 0.75, 2.0));
+        expect(midCtrlRect.width, lessThan(ctrlRect.width - 40.0));
+        expect(midCtrlRect.center.dy, lessThan(collapsedCtrlRect.center.dy));
+        expect(midCtrlRect.center.dy, greaterThan(ctrlRect.center.dy));
 
         // Queue (2.0): covers full 0..844 width centered above navigation
         anim.value = 2.0;
@@ -340,17 +369,17 @@ void main() {
           ),
           (
             page: const LibraryPage(),
-            target: find.byType(CardListTile).first,
+            target: find.byType(NixListItem).first,
             maxWidth: 840.1,
           ),
           (
             page: const SettingsPage(),
-            target: find.byType(CardListTile).first,
+            target: find.byType(NixListItem).first,
             maxWidth: 840.1,
           ),
           (
             page: const AboutPage(),
-            target: find.byType(CardListTile).first,
+            target: find.byType(NixListItem).first,
             maxWidth: 840.1,
           ),
           (
@@ -374,7 +403,8 @@ void main() {
           expect(
             rect.width,
             lessThanOrEqualTo(spec.maxWidth),
-            reason: '${spec.page.runtimeType} must constrain width on ultrawide',
+            reason:
+                '${spec.page.runtimeType} must constrain width on ultrawide',
           );
           expect(rect.center.dx, closeTo(1280.0, 4.0));
           tester.expectNoOverflow();
@@ -382,24 +412,25 @@ void main() {
       },
     );
 
-    testWidgets('ArtistsPage uses adaptive multi-column grid on 768x1024 portrait tablet', (
-      tester,
-    ) async {
-      tester.setViewport(const Size(768, 1024));
-      await tester.pumpWidget(wrapWithE2EProviders(const ArtistsPage(), ctx));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'ArtistsPage uses adaptive multi-column grid on 768x1024 portrait tablet',
+      (tester) async {
+        tester.setViewport(const Size(768, 1024));
+        await tester.pumpWidget(wrapWithE2EProviders(const ArtistsPage(), ctx));
+        await tester.pumpAndSettle();
 
-      final cards = find.byType(Card);
-      expect(cards, findsAtLeastNWidgets(4));
-      final firstTop = tester.getTopLeft(cards.at(0)).dy;
-      final sameRowCount = List.generate(
-        tester.widgetList(cards).length,
-        (i) => (tester.getTopLeft(cards.at(i)).dy - firstTop).abs() < 2.0,
-      ).where((inFirstRow) => inFirstRow).length;
+        final cards = find.byType(Card);
+        expect(cards, findsAtLeastNWidgets(4));
+        final firstTop = tester.getTopLeft(cards.at(0)).dy;
+        final sameRowCount = List.generate(
+          tester.widgetList(cards).length,
+          (i) => (tester.getTopLeft(cards.at(i)).dy - firstTop).abs() < 2.0,
+        ).where((inFirstRow) => inFirstRow).length;
 
-      expect(sameRowCount, greaterThan(2));
-      tester.expectNoOverflow();
-    });
+        expect(sameRowCount, greaterThan(2));
+        tester.expectNoOverflow();
+      },
+    );
 
     testWidgets(
       'AlbumsPage and AlbumTracksPage handle 1840x1400 foldable and 2560x1080 ultrawide cleanly',
@@ -452,6 +483,89 @@ void main() {
               .first,
         );
         expect(artistArtworkRect.width, greaterThan(220.0));
+        tester.expectNoOverflow();
+      },
+    );
+
+    testWidgets(
+      'NavigationScreen removes duplicate left cutout padding on all 4 home tabs while preserving right cutout',
+      (tester) async {
+        tester.setLandscape(
+          const Size(844, 390),
+          InsetProfiles.iPhoneLandscape, // left: 48, right: 48, bottom: 21
+        );
+        tester.view.padding = InsetProfiles.iPhoneLandscape;
+        addTearDown(tester.view.resetPadding);
+
+        await tester.pumpWidget(
+          wrapWithE2EProviders(const NavigationScreen(), ctx),
+        );
+        await tester.pumpAndSettle();
+
+        final railRect = tester.getRect(find.byType(NavigationRail));
+        expect(railRect.left, closeTo(48.0, 0.5));
+        expect(railRect.width, greaterThanOrEqualTo(80.0));
+
+        // Tab 0: HomePage starts immediately after NavigationRail (12px minPadding, no double 48px left inset)
+        final homeHeaderRect = tester.getRect(
+          find.byType(NixSectionHeader).first,
+        );
+        expect(homeHeaderRect.left, closeTo(railRect.right + 12.0, 0.5));
+        expect(homeHeaderRect.right, closeTo(844.0 - 48.0 - 12.0, 0.5));
+        await tester.drag(
+          find
+              .descendant(
+                of: find.byType(HomePage),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+          const Offset(0, -450),
+        );
+        await tester.pumpAndSettle();
+        final homeTileRect = tester.getRect(find.byType(M3ETrackTile).first);
+        expect(homeTileRect.left, closeTo(railRect.right + 12.0, 0.5));
+        expect(homeTileRect.right, closeTo(844.0 - 48.0 - 12.0, 0.5));
+        tester.expectNoOverflow();
+
+        // Tab 1: SearchPage starts immediately after NavigationRail (16px bar minPadding)
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationRail),
+            matching: find.byIcon(FlutterRemix.search_line),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final searchBarRect = tester.getRect(find.byType(SearchBar).first);
+        expect(searchBarRect.left, closeTo(railRect.right + 16.0, 0.5));
+        expect(searchBarRect.right, closeTo(844.0 - 48.0 - 16.0, 0.5));
+        tester.expectNoOverflow();
+
+        // Tab 2: LibraryPage starts immediately after NavigationRail (16px minPadding)
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationRail),
+            matching: find.byIcon(FlutterRemix.music_2_line),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final libraryTileRect = tester.getRect(find.byType(NixListItem).first);
+        expect(libraryTileRect.left, closeTo(railRect.right + 16.0, 0.5));
+        expect(libraryTileRect.right, closeTo(844.0 - 48.0 - 16.0, 0.5));
+        tester.expectNoOverflow();
+
+        // Tab 3: SettingsPage starts immediately after NavigationRail (16px minPadding)
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationRail),
+            matching: find.byIcon(FlutterRemix.settings_3_line),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final settingsTileRect = tester.getRect(
+          find.byType(NixListItem).last,
+        );
+        expect(settingsTileRect.left, closeTo(railRect.right + 16.0, 0.5));
+        expect(settingsTileRect.right, closeTo(844.0 - 48.0 - 16.0, 0.5));
         tester.expectNoOverflow();
       },
     );

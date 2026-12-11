@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nix_design/nix_design.dart' show NixListView;
 import 'package:nix/models/music/playlist.dart';
 import 'package:nix/models/music/track.dart';
 import 'package:nix/ui/screens/music/playlist_view_page.dart';
@@ -83,7 +84,7 @@ void main() {
       tester.expectNoOverflow();
       expect(find.byType(NestedScrollView), findsNothing);
       expect(find.byType(SliverAppBar), findsNothing);
-      expect(find.byType(ReorderableListView), findsOneWidget);
+      expect(find.byType(NixListView), findsOneWidget);
 
       // Transition cycle 2: 600 -> 599
       tester.setViewport(const Size(599, 400));
@@ -98,7 +99,7 @@ void main() {
       tester.expectNoOverflow();
       expect(find.byType(NestedScrollView), findsNothing);
       expect(find.byType(SliverAppBar), findsNothing);
-      expect(find.byType(ReorderableListView), findsOneWidget);
+      expect(find.byType(NixListView), findsOneWidget);
 
       // Transition cycle 4: 600 -> 599
       tester.setViewport(const Size(599, 400));
@@ -113,7 +114,7 @@ void main() {
       tester.expectNoOverflow();
       expect(find.byType(NestedScrollView), findsNothing);
       expect(find.byType(SliverAppBar), findsNothing);
-      expect(find.byType(ReorderableListView), findsOneWidget);
+      expect(find.byType(NixListView), findsOneWidget);
     });
 
     const landscapeViewports = [
@@ -155,10 +156,10 @@ void main() {
         // Check required split view components
         expect(find.byType(BackButton), findsOneWidget);
         expect(find.byType(VerticalDivider), findsOneWidget);
-        expect(find.byType(ReorderableListView), findsOneWidget);
+        expect(find.byType(NixListView), findsOneWidget);
 
         // Scroll both columns to ensure no hidden overflow or scroll errors
-        await tester.fling(find.byType(ReorderableListView).first, const Offset(0, -300), 800);
+        await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 

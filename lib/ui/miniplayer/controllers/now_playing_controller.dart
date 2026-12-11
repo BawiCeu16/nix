@@ -719,7 +719,13 @@ class NowPlayingController with ChangeNotifier {
     prevOffset = offset;
     bounceUp = false;
     bounceDown = false;
+    _pointerHandledVertical = false;
   }
+
+  bool _pointerHandledVertical = false;
+
+  double get _queueHandleLimit =>
+      topInset + (screenSize.height <= 350.0 ? 84.0 : 114.0);
 
   void onPointerMove(PointerMoveEvent event, BuildContext context) {
     if (!isFingerDown) return;
@@ -737,11 +743,13 @@ class NowPlayingController with ChangeNotifier {
     if (activeGesture == ActiveGesture.none) {
       if (dy > dx && dy > 2) {
         if (offset >= maxOffset - 10.0) {
-          final bool isHandle = event.position.dy < topInset + 160.0;
+          final handleLimit = _queueHandleLimit;
+          final bool isHandle = startY < handleLimit;
           if (!isHandle) return;
         }
         activeGesture = ActiveGesture.vertical;
       } else if (dx > dy && dx > 2) {
+        if (offset > maxOffset + 10.0) return;
         if (offset <= maxOffset * 0.4 &&
             (!isInsideMiniplayer(event.position) ||
                 !settings.swipeToChangeTrack)) {
@@ -763,7 +771,8 @@ class NowPlayingController with ChangeNotifier {
           offset < (maxOffset * 2 - 10.0) ||
           !queueScrollController.hasClients ||
           queueScrollController.offset <= 0;
-      final bool isHandle = event.position.dy < topInset + 160.0;
+      final handleLimit = _queueHandleLimit;
+      final bool isHandle = startY < handleLimit;
 
       if (!isHandle) {
         if (isUp && offset >= maxOffset * 2 - 1) return;
@@ -775,6 +784,7 @@ class NowPlayingController with ChangeNotifier {
       }
     }
 
+    _pointerHandledVertical = true;
     offset -= deltaY;
     offset = applyStagedClamping(offset, settings);
     _sheetAnimation.animateTo(offset / maxOffset, duration: Duration.zero);
@@ -782,6 +792,7 @@ class NowPlayingController with ChangeNotifier {
 
   void onPointerUp(PointerUpEvent event, BuildContext context) {
     isFingerDown = false;
+    _pointerHandledVertical = false;
     if (isReordering) return;
     if (activeGesture == ActiveGesture.vertical) {
       verticalSnapping(context);
@@ -796,6 +807,7 @@ class NowPlayingController with ChangeNotifier {
 
   void onPointerCancel(PointerCancelEvent event, BuildContext context) {
     isFingerDown = false;
+    _pointerHandledVertical = false;
     if (isReordering) return;
     if (activeGesture == ActiveGesture.vertical) {
       verticalSnapping(context);
@@ -818,6 +830,7 @@ class NowPlayingController with ChangeNotifier {
   }
 
   void onVerticalDragUpdate(DragUpdateDetails details, BuildContext context) {
+    if (_pointerHandledVertical) return;
     if (activeGesture == ActiveGesture.horizontal || isReordering) return;
     if (details.globalPosition.dy >
         screenSize.height - deadSpace) {
@@ -836,7 +849,8 @@ class NowPlayingController with ChangeNotifier {
           offset < (maxOffset * 2 - 10.0) ||
           !queueScrollController.hasClients ||
           queueScrollController.offset <= 0;
-      final bool isHandle = details.globalPosition.dy < topInset + 160.0;
+      final handleLimit = _queueHandleLimit;
+      final bool isHandle = startY < handleLimit;
 
       if (!isHandle) {
         if (isUp && offset >= maxOffset * 2 - 1) return;
@@ -850,6 +864,7 @@ class NowPlayingController with ChangeNotifier {
   }
 
   void onVerticalDragEnd(DragEndDetails details, BuildContext context) {
+    _pointerHandledVertical = false;
     activeGesture = ActiveGesture.none;
     verticalSnapping(context);
   }

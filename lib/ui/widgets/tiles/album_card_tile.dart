@@ -52,6 +52,8 @@ class AlbumCardTile extends StatelessWidget {
                   child: Image.asset(
                     'assets/cd_effects/cd_cover.png',
                     fit: BoxFit.cover,
+                    cacheWidth: 320,
+                    cacheHeight: 320,
                   ),
                 ),
               ],

@@ -5,8 +5,9 @@ import 'package:flutter_remix/flutter_remix.dart';
 import 'package:provider/provider.dart';
 import 'package:nix/providers/music_provider.dart';
 import 'package:nix/providers/settings_provider.dart';
-import 'package:m3e_segmented_list/m3e_segmented_list.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/tiles/m3e_track_tile.dart';
+import 'package:nix_design/nix_design.dart' show NixSliverList, NixListItem;
 import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
 import 'package:nix/ui/widgets/buttons/expressive_button.dart';
 import 'package:nix/ui/widgets/buttons/expressive_tone_button.dart';
@@ -270,99 +271,77 @@ class _SearchPageState extends State<SearchPage> {
                                       ),
                                     ],
                                   ),
-                                  ...settings.searchHistory.asMap().entries.map((
-                                    entry,
-                                  ) {
-                                    final index = entry.key;
-                                    final query = entry.value;
-                                    final isLast =
-                                        index ==
-                                        settings.searchHistory.length - 1;
-                                    final position =
-                                        calculateSegmentedItemPosition(
-                                          index,
-                                          settings.searchHistory.length,
-                                        );
-
-                                    return M3ESegmentedItem(
-                                      index: index,
-                                      position: position,
-                                      outerRadius: 16.0,
-                                      innerRadius: 5.0,
-                                      pressedRadius: 100.0,
-                                      selectedRadius: 100.0,
-                                      gap: 2.5,
-                                      isLast: isLast,
-                                      color: colorScheme.surface,
-                                      selectedColor:
-                                          colorScheme.primaryContainer,
-                                      padding: EdgeInsets.zero,
-                                      pressedScale: 0.98,
-                                      onTap: (_) => _controller.setQuery(
-                                        query,
-                                        music,
-                                        settings,
-                                      ),
-                                      onLongPress: (_) {
-                                        NixDialog.show(
-                                          context: context,
-                                          title: "Delete Search?",
-                                          subtitle:
-                                              "Remove '$query' from history?",
-                                          children: [
-                                            Builder(
-                                              builder: (dialogContext) {
-                                                return Row(
-                                                  children: [
-                                                    Expanded(
-                                                      child:
-                                                          ExpressiveToneButton(
-                                                            onPressed: () =>
-                                                                Navigator.of(
-                                                                  dialogContext,
-                                                                  rootNavigator:
-                                                                      true,
-                                                                ).pop(),
-                                                            child: const Text(
-                                                              "Cancel",
-                                                            ),
-                                                          ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Expanded(
-                                                      child: ExpressiveButton(
-                                                        onPressed: () {
-                                                          settings
-                                                              .removeSearchQuery(
-                                                                query,
-                                                              );
-                                                          Navigator.of(
-                                                            dialogContext,
-                                                            rootNavigator: true,
-                                                          ).pop();
-                                                        },
-                                                        child: const Text(
-                                                          "Delete",
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                );
-                                              },
-                                            ),
-                                          ],
-                                        );
-                                      },
-                                      child: M3EListItem(
+                                  NixGroupedSection(
+                                    children: settings.searchHistory.map((query) {
+                                      return NixListItem(
+                                        key: ValueKey('history_$query'),
+                                        backgroundColor: colorScheme.surface,
                                         contentPadding:
                                             const EdgeInsets.symmetric(
                                               horizontal: 16,
+                                              vertical: 8,
                                             ),
+                                        onTap: () => _controller.setQuery(
+                                          query,
+                                          music,
+                                          settings,
+                                        ),
+                                        onLongPress: () {
+                                          NixDialog.show(
+                                            context: context,
+                                            title: "Delete Search?",
+                                            subtitle:
+                                                "Remove '$query' from history?",
+                                            children: [
+                                              Builder(
+                                                builder: (dialogContext) {
+                                                  return Row(
+                                                    children: [
+                                                      Expanded(
+                                                        child:
+                                                            ExpressiveToneButton(
+                                                              onPressed: () =>
+                                                                  Navigator.of(
+                                                                    dialogContext,
+                                                                    rootNavigator:
+                                                                        true,
+                                                                  ).pop(),
+                                                              child: const Text(
+                                                                "Cancel",
+                                                              ),
+                                                            ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Expanded(
+                                                        child: ExpressiveButton(
+                                                          onPressed: () {
+                                                            settings
+                                                                .removeSearchQuery(
+                                                                  query,
+                                                                );
+                                                            Navigator.of(
+                                                              dialogContext,
+                                                              rootNavigator:
+                                                                  true,
+                                                            ).pop();
+                                                          },
+                                                          child: const Text(
+                                                            "Delete",
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                          );
+                                        },
                                         leading: Icon(
                                           FlutterRemix.history_line,
                                           color: colorScheme.onSurfaceVariant,
                                         ),
-                                        headline: Text(
+                                        title: Text(
                                           query,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
@@ -381,9 +360,9 @@ class _SearchPageState extends State<SearchPage> {
                                             settings,
                                           ),
                                         ),
-                                      ),
-                                    );
-                                  }),
+                                      );
+                                    }).toList(),
+                                  ),
                                   const NixBottomSpacer(),
                                 ]),
                               ),
@@ -400,256 +379,208 @@ class _SearchPageState extends State<SearchPage> {
                           ),
                         ),
                       )
-                    else if (_controller.selectedFilter == SearchFilter.tracks)
-                      SliverPadding(
+                    else if (_controller.selectedFilter == SearchFilter.tracks) ...[
+                      NixSliverList.builder(
+                        enableContainer: false,
                         padding: listPadding,
-                        sliver: SliverList.builder(
-                          itemCount: _controller.searchResults.length + 1,
-                          itemBuilder: (context, index) {
-                            if (index == _controller.searchResults.length) {
-                              return const NixBottomSpacer();
-                            }
-                            final track = _controller.searchResults[index];
-                            return M3ETrackTile(
-                              track: track,
-                              playlistContext: _controller.searchResults,
-                              index: index,
-                              totalCount: _controller.searchResults.length,
-                              isFirst: index == 0,
-                              isLast:
-                                  index == _controller.searchResults.length - 1,
-                            );
-                          },
-                        ),
-                      )
-                    else if (_controller.selectedFilter == SearchFilter.artists)
-                      SliverPadding(
-                        padding: listPadding,
-                        sliver: SliverList.builder(
-                          itemCount: _controller.searchArtists.length + 1,
-                          itemBuilder: (context, index) {
-                            if (index == _controller.searchArtists.length) {
-                              return const NixBottomSpacer();
-                            }
-                            final artist = _controller.searchArtists[index];
-                            final artistTracks = music.getTracksByArtist(
-                              artist.name,
-                            );
-                            final firstTrackId = artistTracks.isNotEmpty
-                                ? artistTracks.first.id
-                                : 0;
-                            final isLast =
-                                index == _controller.searchArtists.length - 1;
-                            final position = calculateSegmentedItemPosition(
-                              index,
-                              _controller.searchArtists.length,
-                            );
-
-                            return M3ESegmentedItem(
-                              index: index,
-                              position: position,
-                              outerRadius: 16.0,
-                              innerRadius: 5.0,
-                              pressedRadius: 100.0,
-                              selectedRadius: 100.0,
-                              gap: 2.5,
-                              isLast: isLast,
-                              color: colorScheme.surface,
-                              selectedColor: colorScheme.primaryContainer,
-                              padding: EdgeInsets.zero,
-                              pressedScale: 0.98,
-                              onTap: (_) {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => ArtistTracksPage(
-                                      artistName: artist.name,
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: M3EListItem(
-                                leading: NixArtwork(
-                                  id: firstTrackId,
-                                  type: ArtworkType.AUDIO,
-                                  width: 48,
-                                  height: 48,
-                                  borderRadius: BorderRadius.circular(100),
-                                ),
-                                headline: Text(
-                                  artist.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: colorScheme.onSurface,
-                                  ),
-                                ),
-                                supportingText: Text(
-                                  '${artist.numberOfTracks} tracks • ${artist.numberOfAlbums} albums',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                trailing: Icon(
-                                  FlutterRemix.arrow_right_s_line,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      )
-                    else if (_controller.selectedFilter ==
-                        SearchFilter.playlists)
-                      SliverPadding(
-                        padding: listPadding,
-                        sliver: SliverList.builder(
-                          itemCount: _controller.searchPlaylists.length + 1,
-                          itemBuilder: (context, index) {
-                            if (index == _controller.searchPlaylists.length) {
-                              return const NixBottomSpacer();
-                            }
-                            final playlist = _controller.searchPlaylists[index];
-                            final isLast =
-                                index == _controller.searchPlaylists.length - 1;
-                            final position = calculateSegmentedItemPosition(
-                              index,
-                              _controller.searchPlaylists.length,
-                            );
-
-                            return M3ESegmentedItem(
-                              index: index,
-                              position: position,
-                              outerRadius: 16.0,
-                              innerRadius: 5.0,
-                              pressedRadius: 100.0,
-                              selectedRadius: 100.0,
-                              gap: 2.5,
-                              isLast: isLast,
-                              color: colorScheme.surface,
-                              selectedColor: colorScheme.primaryContainer,
-                              padding: EdgeInsets.zero,
-                              pressedScale: 0.98,
-                              onTap: (_) {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => PlaylistViewPage(
-                                      playlistName: playlist.name,
-                                      playlistId: playlist.id,
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: M3EListItem(
-                                leading: NixPlaylistCover(
-                                  playlist: playlist,
-                                  size: 48,
-                                ),
-                                headline: Text(
-                                  playlist.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: colorScheme.onSurface,
-                                  ),
-                                ),
-                                supportingText: Text(
-                                  '${playlist.tracks.length} tracks',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                trailing: Icon(
-                                  FlutterRemix.arrow_right_s_line,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      )
-                    else if (_controller.selectedFilter == SearchFilter.albums)
-                      SliverPadding(
-                        padding: listPadding,
-                        sliver: SliverList.builder(
-                          itemCount: _controller.searchAlbums.length + 1,
-                          itemBuilder: (context, index) {
-                            if (index == _controller.searchAlbums.length) {
-                              return const NixBottomSpacer();
-                            }
-                            final album = _controller.searchAlbums[index];
-                            final albumTracks = music.getTracksByAlbum(
-                              album.title,
-                            );
-                            final firstTrackId = albumTracks.isNotEmpty
-                                ? albumTracks.first.id
-                                : 0;
-                            final isLast =
-                                index == _controller.searchAlbums.length - 1;
-                            final position = calculateSegmentedItemPosition(
-                              index,
-                              _controller.searchAlbums.length,
-                            );
-
-                            return M3ESegmentedItem(
-                              index: index,
-                              position: position,
-                              outerRadius: 16.0,
-                              innerRadius: 5.0,
-                              pressedRadius: 100.0,
-                              selectedRadius: 100.0,
-                              gap: 2.5,
-                              isLast: isLast,
-                              color: colorScheme.surface,
-                              selectedColor: colorScheme.primaryContainer,
-                              padding: EdgeInsets.zero,
-                              pressedScale: 0.98,
-                              onTap: (_) {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => AlbumTracksPage(
-                                      albumTitle: album.title,
-                                      albumArtist: album.artist,
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: M3EListItem(
-                                leading: NixArtwork(
-                                  id: firstTrackId,
-                                  type: ArtworkType.AUDIO,
-                                  width: 48,
-                                  height: 48,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                headline: Text(
-                                  album.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: colorScheme.onSurface,
-                                  ),
-                                ),
-                                supportingText: Text(
-                                  '${album.artist} • ${album.numOfSongs} songs',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                trailing: Icon(
-                                  FlutterRemix.arrow_right_s_line,
-                                  color: colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                        gap: 2.5,
+                        outerItemRadius: 16.0,
+                        itemCount: _controller.searchResults.length,
+                        itemBuilder: (context, index) {
+                          final track = _controller.searchResults[index];
+                          return M3ETrackTile(
+                            key: ValueKey('search_track_${track.id}_$index'),
+                            track: track,
+                            playlistContext: _controller.searchResults,
+                            index: index,
+                            totalCount: _controller.searchResults.length,
+                            isFirst: index == 0,
+                            isLast:
+                                index == _controller.searchResults.length - 1,
+                          );
+                        },
                       ),
+                      const NixBottomSpacer.sliver(),
+                    ] else if (_controller.selectedFilter ==
+                        SearchFilter.artists) ...[
+                      NixSliverList.builder(
+                        enableContainer: false,
+                        padding: listPadding,
+                        gap: 2.5,
+                        outerItemRadius: 16.0,
+                        itemCount: _controller.searchArtists.length,
+                        itemBuilder: (context, index) {
+                          final artist = _controller.searchArtists[index];
+                          final artistTracks = music.getTracksByArtist(
+                            artist.name,
+                          );
+                          final firstTrackId = artistTracks.isNotEmpty
+                              ? artistTracks.first.id
+                              : 0;
+
+                          return NixListItem(
+                            key: ValueKey('search_artist_${artist.id}'),
+                            backgroundColor: colorScheme.surface,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => ArtistTracksPage(
+                                    artistName: artist.name,
+                                  ),
+                                ),
+                              );
+                            },
+                            leading: NixArtwork(
+                              id: firstTrackId,
+                              type: ArtworkType.AUDIO,
+                              width: 48,
+                              height: 48,
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            title: Text(
+                              artist.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: colorScheme.onSurface),
+                            ),
+                            subtitle: Text(
+                              '${artist.numberOfTracks} tracks • ${artist.numberOfAlbums} albums',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            trailing: Icon(
+                              FlutterRemix.arrow_right_s_line,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          );
+                        },
+                      ),
+                      const NixBottomSpacer.sliver(),
+                    ] else if (_controller.selectedFilter ==
+                        SearchFilter.playlists) ...[
+                      NixSliverList.builder(
+                        enableContainer: false,
+                        padding: listPadding,
+                        gap: 2.5,
+                        outerItemRadius: 16.0,
+                        itemCount: _controller.searchPlaylists.length,
+                        itemBuilder: (context, index) {
+                          final playlist = _controller.searchPlaylists[index];
+
+                          return NixListItem(
+                            key: ValueKey('search_playlist_${playlist.id}'),
+                            backgroundColor: colorScheme.surface,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => PlaylistViewPage(
+                                    playlistName: playlist.name,
+                                    playlistId: playlist.id,
+                                  ),
+                                ),
+                              );
+                            },
+                            leading: NixPlaylistCover(
+                              playlist: playlist,
+                              size: 48,
+                            ),
+                            title: Text(
+                              playlist.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: colorScheme.onSurface),
+                            ),
+                            subtitle: Text(
+                              '${playlist.tracks.length} tracks',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            trailing: Icon(
+                              FlutterRemix.arrow_right_s_line,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          );
+                        },
+                      ),
+                      const NixBottomSpacer.sliver(),
+                    ] else if (_controller.selectedFilter ==
+                        SearchFilter.albums) ...[
+                      NixSliverList.builder(
+                        enableContainer: false,
+                        padding: listPadding,
+                        gap: 2.5,
+                        outerItemRadius: 16.0,
+                        itemCount: _controller.searchAlbums.length,
+                        itemBuilder: (context, index) {
+                          final album = _controller.searchAlbums[index];
+                          final albumTracks = music.getTracksByAlbum(
+                            album.title,
+                          );
+                          final firstTrackId = albumTracks.isNotEmpty
+                              ? albumTracks.first.id
+                              : 0;
+
+                          return NixListItem(
+                            key: ValueKey('search_album_${album.id}'),
+                            backgroundColor: colorScheme.surface,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AlbumTracksPage(
+                                    albumTitle: album.title,
+                                    albumArtist: album.artist,
+                                  ),
+                                ),
+                              );
+                            },
+                            leading: NixArtwork(
+                              id: firstTrackId,
+                              type: ArtworkType.AUDIO,
+                              width: 48,
+                              height: 48,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            title: Text(
+                              album.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: colorScheme.onSurface),
+                            ),
+                            subtitle: Text(
+                              '${album.artist} • ${album.numOfSongs} songs',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            trailing: Icon(
+                              FlutterRemix.arrow_right_s_line,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          );
+                        },
+                      ),
+                      const NixBottomSpacer.sliver(),
+                    ],
                   ],
                 ),
               );

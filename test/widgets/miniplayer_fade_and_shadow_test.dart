@@ -1,7 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nix/providers/settings_provider.dart';
+import 'package:nix/ui/miniplayer/now_playing.dart';
 import 'package:nix/ui/miniplayer/widgets/miniplayer_presence_transition.dart';
 import 'package:nix/ui/miniplayer/widgets/expressive_miniplayer_shadow.dart';
+import 'package:nix/ui/screens/navigation_screen.dart';
+
+import '../e2e/e2e_test_harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -243,5 +250,166 @@ void main() {
 
       sheetAnim.dispose();
     });
+
+    testWidgets('supports custom height while defaulting to 120.0', (tester) async {
+      final sheetAnim = AnimationController(
+        vsync: tester,
+        duration: const Duration(milliseconds: 300),
+        value: 0.0,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ExpressiveMiniplayerShadow(
+              sheetAnimation: sheetAnim,
+              isVisible: true,
+              shadowOpacity: 1.0,
+              height: 141.0,
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byType(Container)).height, equals(141.0));
+      sheetAnim.dispose();
+    });
+  });
+
+  group('Landscape NavigationScreen Shadow Styles', () {
+    late E2ETestContext ctx;
+
+    setUp(() async {
+      final tracks = E2EFixtures.createTrackList(4);
+      ctx = await setUpE2ETest(
+        initialTracks: tracks,
+        initialPlaylists: [E2EFixtures.createPlaylist(tracks: tracks)],
+      );
+      ctx.currentMusicProvider.setTrackForTest(tracks.first);
+    });
+
+    tearDown(() async {
+      await tearDownE2ETest(ctx);
+    });
+
+    Container? findMiniplayerSurfaceCard(WidgetTester tester) {
+      final containers = tester.widgetList<Container>(
+        find.descendant(
+          of: find.byType(NowPlaying),
+          matching: find.byType(Container),
+        ),
+      );
+      for (final container in containers) {
+        final decoration = container.decoration;
+        if (decoration is BoxDecoration &&
+            decoration.borderRadius != null &&
+            decoration.boxShadow != null) {
+          return container;
+        }
+      }
+      return null;
+    }
+
+    testWidgets(
+      'supports both Expressive and Classic Drop Shadow styles in landscape without overlapping NavigationRail',
+      (tester) async {
+        Future<void> updateSetting(VoidCallback mutate) async {
+          await tester.runAsync(() async {
+            final completer = Completer<void>();
+            void listener() {
+              if (!completer.isCompleted) {
+                completer.complete();
+              }
+            }
+
+            ctx.settingsProvider.addListener(listener);
+            mutate();
+            try {
+              await completer.future.timeout(const Duration(seconds: 2));
+            } finally {
+              ctx.settingsProvider.removeListener(listener);
+            }
+          });
+        }
+
+        tester.setLandscape(
+          const Size(844, 390),
+          const FakeViewPadding(bottom: 21),
+        );
+        await updateSetting(
+          () => ctx.settingsProvider.setShowMiniplayerShadow(true),
+        );
+        await updateSetting(
+          () => ctx.settingsProvider.setMiniplayerShadowStyle(
+            MiniplayerShadowStyle.expressive,
+          ),
+        );
+        await updateSetting(
+          () => ctx.settingsProvider.setMiniplayerShadowOpacity(1.0),
+        );
+        await tester.pumpWidget(
+          wrapWithE2EProviders(const NavigationScreen(), ctx),
+        );
+        await tester.pumpAndSettle();
+
+        final railRect = tester.getRect(find.byType(NavigationRail));
+
+        // Expressive mode: gradient container mounted to the right of NavigationRail, no BoxShadow on miniplayer card
+        final expressiveFinder = find.descendant(
+          of: find.byType(ExpressiveMiniplayerShadow),
+          matching: find.byType(Container),
+        );
+        expect(expressiveFinder, findsOneWidget);
+        final shadowRect = tester.getRect(expressiveFinder);
+        expect(shadowRect.left, closeTo(railRect.right, 0.5));
+        expect(shadowRect.right, closeTo(844.0, 0.5));
+        expect(shadowRect.bottom, closeTo(390.0, 0.5));
+        expect(shadowRect.height, closeTo(141.0, 0.5));
+        expect(findMiniplayerSurfaceCard(tester), isNull);
+
+        // Switch to Classic Drop Shadow: Expressive gradient unmounts, BoxShadow renders on miniplayer card
+        await updateSetting(
+          () => ctx.settingsProvider.setMiniplayerShadowStyle(
+            MiniplayerShadowStyle.classic,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(expressiveFinder, findsNothing);
+        final classicCard = findMiniplayerSurfaceCard(tester);
+        expect(classicCard, isNotNull);
+        final boxShadow =
+            (classicCard!.decoration! as BoxDecoration).boxShadow!.single;
+        expect(boxShadow.blurRadius, equals(15.0));
+        expect(boxShadow.offset, equals(const Offset(0, 4)));
+
+        // Disable Miniplayer Shadow: both styles unmount cleanly
+        await updateSetting(
+          () => ctx.settingsProvider.setShowMiniplayerShadow(false),
+        );
+        await tester.pumpAndSettle();
+        expect(expressiveFinder, findsNothing);
+        expect(findMiniplayerSurfaceCard(tester), isNull);
+
+        // Re-enable Expressive and verify shadow fades out when NowPlaying expands
+        await updateSetting(
+          () => ctx.settingsProvider.setShowMiniplayerShadow(true),
+        );
+        await updateSetting(
+          () => ctx.settingsProvider.setMiniplayerShadowStyle(
+            MiniplayerShadowStyle.expressive,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(expressiveFinder, findsOneWidget);
+
+        final nowPlayingWidget = tester.widget<NowPlaying>(
+          find.byType(NowPlaying),
+        );
+        nowPlayingWidget.animation.value = 1.0;
+        await tester.pump();
+        expect(expressiveFinder, findsNothing);
+        tester.expectNoOverflow();
+      },
+    );
   });
 }

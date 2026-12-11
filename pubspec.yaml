@@ -31,9 +31,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
   provider: ^6.1.5+1
   flutter_remix: ^0.0.3
   hive: ^2.2.3
@@ -47,24 +44,16 @@ dependencies:
   expressive_refresh: ^0.1.2
   package_info_plus: ^9.0.1
   url_launcher: ^6.3.2
-  google_fonts: ^8.0.2
   http: ^1.6.0
   scrollable_positioned_list: ^0.3.8
   loading_indicator_m3e: ^0.1.1
   m3e_buttons: ^1.0.1
   output_route_selector: ^2.1.4
-  material_ui: ^1.0.0
   m3e_floating_toolbar: ^1.0.0
-  material_3_expressive: ^1.0.9
   m3e_dropdown_menu: ^1.0.1
   motor: ^1.1.0
-  m3e_segmented_list: ^0.0.3
-  m3e_haptics: ^1.0.0
-  m3e_core: ^1.1.5
   nix_design:
-    git:
-      url: https://github.com/BawiCeu16/nix_design.git
-      ref: main
+    path: ../packages/nix_design
 
 dev_dependencies:
   flutter_test:

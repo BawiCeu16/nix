@@ -592,19 +592,9 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
     required double miniplayerShadowOpacity,
   }) {
     final double t = data.clampedProgress;
-    final bool showCollapsedControls = t <= 0.18;
-    final double collapsedOpacity = (1.0 - (t / 0.18)).clamp(0.0, 1.0);
-    final double expandT = ((t - 0.18) / 0.55).clamp(0.0, 1.0);
-    final double expandOpacity = Curves.easeOut.transform(expandT);
-    final double slideT = Curves.easeOutCubic.transform(
-      ((t - 0.18) / 0.82).clamp(0.0, 1.0),
-    );
-    final double slideOffsetY = 32.0 * (1.0 - slideT);
     final EdgeInsets safePad = MediaQuery.paddingOf(context);
     final Color surfaceColor = Theme.of(context).colorScheme.surface;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final PlayerAnimationData collapsedData =
-        _controller.calculateAnimationData(0.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -612,6 +602,7 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
         final double maxH = constraints.maxHeight;
         final double hMargin = 12.0 * (1.0 - t);
         final double vMargin = 12.0 * (1.0 - t);
+        final double sheetWidth = math.max(0.0, maxW - (hMargin * 2.0));
         final double sheetHeight = rangeProgress(a: 82.0, b: maxH, c: t);
 
         final double safeWidth = math.max(
@@ -626,6 +617,7 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
         final double stageLeft = safePad.left + (safeWidth - stageWidth) / 2.0;
         final double halfStageWidth = stageWidth * 0.5;
 
+        // Left-column artwork: morphs 82x82 bar corner -> Nix hero square
         final double artEdgePadding = safeHeight < 440.0 ? 28.0 : 46.0;
         final double minArtSize = math
             .min(halfStageWidth, safeHeight)
@@ -650,16 +642,101 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
           t,
         )!;
 
-        final double rightColLeft = (stageLeft + halfStageWidth) - hMargin;
-        final bool isCompactControls = safeHeight < 420.0;
-        final double verticalInset = isCompactControls ? 4.0 : 8.0;
-        final double controlsColumnWidth = math.min(
+        // Right-column coordinates inside expanding sheet vs outer screen Stack
+        final double outerRightColLeft = stageLeft + halfStageWidth;
+        final double colW = math.min(
           math.max(0.0, halfStageWidth - 32.0),
           560.0,
         );
-        final double minControlsHeight = math.max(
-          0.0,
-          safeHeight - (verticalInset * 2),
+        final double outerColLeft =
+            outerRightColLeft + (halfStageWidth - colW) * 0.5;
+        final double colLeft = outerColLeft - hMargin;
+
+        final bool isUltraCompact = safeHeight < 360.0;
+        final bool isCompact = safeHeight < 480.0;
+        final double edgeVGap = isCompact ? 4.0 : 12.0;
+        final double expandedFabSize = isUltraCompact
+            ? 54.0
+            : isCompact
+                ? 62.0
+                : safeHeight < 560.0
+                    ? 72.0
+                    : 80.0;
+        final double sliderH = isCompact ? 54.0 : 60.0;
+        final double fabTopGap = isCompact ? 8.0 : 16.0;
+        final double controlsH = sliderH + fabTopGap + expandedFabSize;
+        final double topBarH = isUltraCompact ? 38.0 : (isCompact ? 44.0 : 52.0);
+        final double infoH = isUltraCompact ? 50.0 : (isCompact ? 58.0 : 68.0);
+        final double actionH = isUltraCompact ? 40.0 : (isCompact ? 44.0 : 52.0);
+
+        // Center TrackInfo + PlayerControls cleanly between TopBar and ActionRow
+        final double topReserve = safePad.top + edgeVGap + topBarH;
+        final double bottomReserve = safePad.bottom + edgeVGap + actionH;
+        final double midZoneH = math.max(0.0, maxH - topReserve - bottomReserve);
+        final double midGap =
+            ((midZoneH - infoH - controlsH) * 0.25).clamp(6.0, 32.0);
+        final double centerBlockH = infoH + midGap + controlsH;
+        final double centerBlockTop =
+            topReserve + math.max(0.0, (midZoneH - centerBlockH) * 0.5);
+        final double infoTop = centerBlockTop;
+        final double controlsTop = infoTop + infoH + midGap;
+
+        // TrackInfo continuously morphs from collapsed miniplayer bar slot -> right-column header
+        final Rect collapsedInfoRect = Rect.fromLTWH(
+          82.0,
+          12.0,
+          math.max(0.0, sheetWidth - 82.0 - 88.0),
+          58.0,
+        );
+        final Rect expandedInfoRect = Rect.fromLTWH(
+          colLeft - 16.0,
+          infoTop,
+          math.min(halfStageWidth, colW + 32.0),
+          infoH,
+        );
+        final Rect currentInfoRect = Rect.lerp(
+          collapsedInfoRect,
+          expandedInfoRect,
+          t,
+        )!;
+
+        // PlayerControls Play FAB continuously morphs from bar right -> right-column playback stage
+        final Rect collapsedControlsRect = Rect.fromLTWH(
+          math.max(0.0, sheetWidth - 12.0 - 60.0),
+          11.0,
+          60.0,
+          60.0,
+        );
+        final Rect expandedControlsRect = Rect.fromLTWH(
+          colLeft,
+          controlsTop,
+          colW,
+          controlsH,
+        );
+        final Rect currentControlsRect = Rect.lerp(
+          collapsedControlsRect,
+          expandedControlsRect,
+          t,
+        )!;
+
+        // Fade 2-column player body cleanly behind Queue overlay (1.0 -> 2.0) while keeping widgets mounted
+        final double queueBackdropOpacity =
+            (1.0 - data.queueClampedProgress).clamp(0.0, 1.0);
+
+        final Widget trackInfoWidget = TrackInfo(
+          sAnim: _controller.sAnim,
+          sMaxOffset: _controller.sMaxOffset,
+          stParallax: _controller.stParallax,
+          maxOffset: _controller.maxOffset,
+          topInset: _controller.topInset,
+          bounceUp: _controller.bounceUp,
+          bounceDown: _controller.bounceDown,
+          screenSize: _controller.screenSize,
+          data: data,
+          lyricsAnim: _controller.lyricsAnim,
+          onToggleLyrics: _controller.toggleLyrics,
+          isLandscape: true,
+          landscapeProgress: data.bounceClampedProgress,
         );
 
         return Stack(
@@ -715,133 +792,135 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                     },
                     child: ClipRRect(
                       borderRadius: data.borderRadius,
-                      child: Stack(
-                        clipBehavior: Clip.hardEdge,
-                        children: [
-                          // Expanded right-column controls sliding & fading into the rising card
-                          if (!showCollapsedControls)
-                            Positioned(
-                              left: rightColLeft,
-                              top: sheetTopSafe + slideOffsetY,
-                              width: halfStageWidth,
-                              height: safeHeight,
-                              child: Opacity(
-                                opacity: expandOpacity,
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 16.0,
-                                    vertical: verticalInset,
-                                  ),
-                                  child: SingleChildScrollView(
-                                    physics: const BouncingScrollPhysics(),
-                                    child: Align(
-                                      alignment: Alignment.center,
-                                      child: ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                          minWidth: controlsColumnWidth,
-                                          maxWidth: controlsColumnWidth,
-                                          minHeight: minControlsHeight,
-                                        ),
-                                        child: Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceEvenly,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.stretch,
-                                          children: [
-                                            TopBar(
-                                              topRowOpacity:
-                                                  data.topRowOpacity > 0
-                                                      ? data.topRowOpacity
-                                                      : 1.0,
-                                              bounceProgressValue: 1.0,
-                                              onSecondary: onSecondary,
-                                              onSnapToMini: () =>
-                                                  _controller.snapToMini(
-                                                    context,
-                                                  ),
-                                              isLandscape: true,
-                                            ),
-                                            TrackInfo(
-                                              sAnim: _controller.sAnim,
-                                              sMaxOffset:
-                                                  _controller.sMaxOffset,
-                                              stParallax:
-                                                  _controller.stParallax,
-                                              maxOffset: _controller.maxOffset,
-                                              topInset: _controller.topInset,
-                                              bounceUp: _controller.bounceUp,
-                                              bounceDown:
-                                                  _controller.bounceDown,
-                                              screenSize:
-                                                  _controller.screenSize,
-                                              data: data,
-                                              lyricsAnim:
-                                                  _controller.lyricsAnim,
-                                              onToggleLyrics:
-                                                  _controller.toggleLyrics,
-                                              isLandscape: true,
-                                            ),
-                                            PlayerControls(
-                                              maxOffset: _controller.maxOffset,
-                                              topInset: _controller.topInset,
-                                              bounceUp: _controller.bounceUp,
-                                              bounceDown:
-                                                  _controller.bounceDown,
-                                              onSecondary: onSecondary,
-                                              screenSize:
-                                                  _controller.screenSize,
-                                              onTogglePlay: () =>
-                                                  _controller.togglePlay(
-                                                    context,
-                                                  ),
-                                              playPauseAnim:
-                                                  _controller.playPauseAnim,
-                                              data: data,
-                                              lyricsAnim:
-                                                  _controller.lyricsAnim,
-                                              onNext: () =>
-                                                  _controller.snapToNext(
-                                                    context,
-                                                  ),
-                                              onPrevious: () =>
-                                                  _controller.snapToPrev(
-                                                    context,
-                                                  ),
-                                              isLandscape: true,
-                                            ),
-                                            _buildLandscapeActionRow(
-                                              context,
-                                              onSecondary,
-                                            ),
-                                          ],
-                                        ),
+                      child: Opacity(
+                        opacity: queueBackdropOpacity,
+                        child: Stack(
+                          clipBehavior: Clip.hardEdge,
+                          children: [
+                            // Single continuous TrackInfo morphing bar slot -> right-column title/artist
+                            () {
+                              final double artInnerPad = 12.0 * (1.0 - t);
+                              final double visibleArtRight =
+                                  currentArtRect.right - artInnerPad;
+                              final double infoSwipeReveal =
+                                  (1.0 - (t / 0.15)).clamp(0.0, 1.0);
+                              final double leftBleed =
+                                  math.max(
+                                    0.0,
+                                    currentInfoRect.left - visibleArtRight,
+                                  ) *
+                                  infoSwipeReveal;
+                              final double rightBleed =
+                                  math.max(
+                                    0.0,
+                                    currentControlsRect.left -
+                                        currentInfoRect.right -
+                                        2.0,
+                                  ) *
+                                  infoSwipeReveal;
+                              final Rect swipeInfoRect = Rect.fromLTRB(
+                                currentInfoRect.left - leftBleed,
+                                currentInfoRect.top,
+                                currentInfoRect.right + rightBleed,
+                                currentInfoRect.bottom,
+                              );
+                              final double dynamicFadeWidth =
+                                  (swipeInfoRect.width * 0.08).clamp(
+                                    12.0,
+                                    28.0,
+                                  );
+                              final double leftFadeWidth = math.min(
+                                swipeInfoRect.width * 0.4,
+                                math.max(leftBleed + 8.0, dynamicFadeWidth),
+                              );
+                              final double rightFadeWidth = math.min(
+                                swipeInfoRect.width * 0.4,
+                                math.max(rightBleed + 8.0, dynamicFadeWidth),
+                              );
+                              final bool isMiniSwipeActive =
+                                  t <= 0.15 && _controller.isSwipingTrack;
+
+                              return Positioned.fromRect(
+                                rect: swipeInfoRect,
+                                child: ClipRect(
+                                  clipBehavior: _controller.isSwipingTrack
+                                      ? Clip.hardEdge
+                                      : Clip.none,
+                                  child: SwipeFadeMask(
+                                    enabled: isMiniSwipeActive,
+                                    fadeProgress: isMiniSwipeActive
+                                        ? math.max(
+                                            _controller.swipeFadeAnim.value,
+                                            (_controller.sAnim.value.abs() *
+                                                    3.0)
+                                                .clamp(0.0, 1.0),
+                                          )
+                                        : 0.0,
+                                    hPadding: 0.0,
+                                    marginH: 0.0,
+                                    leftInset: 0.0,
+                                    rightInset: 0.0,
+                                    leftFadeWidth: leftFadeWidth,
+                                    rightFadeWidth: rightFadeWidth,
+                                    child: Padding(
+                                      padding: EdgeInsets.only(
+                                        left: leftBleed,
+                                        right: rightBleed,
                                       ),
+                                      child: trackInfoWidget,
                                     ),
                                   ),
                                 ),
+                              );
+                            }(),
+
+                            // Single continuous PlayerControls morphing Play FAB -> full Nix playback controls
+                            Positioned.fromRect(
+                              rect: currentControlsRect,
+                              child: PlayerControls(
+                                maxOffset: _controller.maxOffset,
+                                topInset: _controller.topInset,
+                                bounceUp: _controller.bounceUp,
+                                bounceDown: _controller.bounceDown,
+                                onSecondary: onSecondary,
+                                screenSize: _controller.screenSize,
+                                onTogglePlay: () =>
+                                    _controller.togglePlay(context),
+                                playPauseAnim: _controller.playPauseAnim,
+                                data: data,
+                                lyricsAnim: _controller.lyricsAnim,
+                                onNext: () => _controller.snapToNext(context),
+                                onPrevious: () =>
+                                    _controller.snapToPrev(context),
+                                isLandscape: true,
+                                landscapeProgress: data.bounceClampedProgress,
+                                expandedLandscapeWidth: colW,
+                                expandedLandscapeFabSize: expandedFabSize,
+                                expandedLandscapeSliderHeight: sliderH,
                               ),
                             ),
 
-                          // Single continuous artwork morphing 82px pill -> left-half hero square
-                          Positioned.fromRect(
-                            rect: currentArtRect,
-                            child: TrackImage(
-                              sAnim: _controller.sAnim,
-                              sMaxOffset: _controller.sMaxOffset,
-                              siParallax: _controller.siParallax,
-                              bounceUp: _controller.bounceUp,
-                              maxOffset: _controller.maxOffset,
-                              topInset: _controller.topInset,
-                              bounceDown: _controller.bounceDown,
-                              screenSize: _controller.screenSize,
-                              data: data,
-                              lyricsAnim: _controller.lyricsAnim,
-                              isLandscape: true,
-                              landscapeProgress: t,
-                              explicitLandscapeSize: currentArtRect.width,
+                            // Single continuous artwork morphing 82px pill -> left-half hero square
+                            Positioned.fromRect(
+                              rect: currentArtRect,
+                              child: TrackImage(
+                                sAnim: _controller.sAnim,
+                                sMaxOffset: _controller.sMaxOffset,
+                                siParallax: _controller.siParallax,
+                                bounceUp: _controller.bounceUp,
+                                maxOffset: _controller.maxOffset,
+                                topInset: _controller.topInset,
+                                bounceDown: _controller.bounceDown,
+                                screenSize: _controller.screenSize,
+                                data: data,
+                                lyricsAnim: _controller.lyricsAnim,
+                                isLandscape: true,
+                                landscapeProgress: data.bounceClampedProgress,
+                                explicitLandscapeSize: currentArtRect.width,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -849,73 +928,70 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
               ),
             ),
 
-            // Collapsed Miniplayer text & Play FAB fading smoothly out over 0.0 -> 0.18
-            if (showCollapsedControls)
+            // TopBar slides down/up from top edge just like Portrait ("horizental") mode
+            if (data.topRowOpacity > 0.0)
               Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: math.min(maxH, 106.0),
-                child: Opacity(
-                  opacity: collapsedOpacity,
-                  child: Stack(
-                    children: [
-                      ClipRRect(
-                        clipBehavior:
-                            _controller.isSwipingTrack
-                                ? Clip.antiAlias
-                                : Clip.none,
-                        clipper: MiniplayerContainerClipper(
-                          data: collapsedData,
-                          screenSize: _controller.screenSize,
-                          margin: const EdgeInsets.symmetric(
-                            horizontal: 6.0,
-                            vertical: 4.0,
-                          ),
-                        ),
-                        child: SwipeFadeMask(
-                          enabled: _controller.isSwipingTrack,
-                          fadeProgress: math.max(
-                            _controller.swipeFadeAnim.value,
-                            (_controller.sAnim.value.abs() * 3.0).clamp(
-                              0.0,
-                              1.0,
-                            ),
-                          ),
-                          hPadding: 12.0,
-                          child: TrackInfo(
-                            sAnim: _controller.sAnim,
-                            sMaxOffset: _controller.sMaxOffset,
-                            stParallax: _controller.stParallax,
-                            maxOffset: _controller.maxOffset,
-                            topInset: _controller.topInset,
-                            bounceUp: _controller.bounceUp,
-                            bounceDown: _controller.bounceDown,
-                            screenSize: _controller.screenSize,
-                            data: collapsedData,
-                            lyricsAnim: _controller.lyricsAnim,
-                            onToggleLyrics: _controller.toggleLyrics,
-                          ),
-                        ),
-                      ),
-                      PlayerControls(
-                        maxOffset: _controller.maxOffset,
-                        topInset: _controller.topInset,
-                        bounceUp: _controller.bounceUp,
-                        bounceDown: _controller.bounceDown,
-                        onSecondary: onSecondary,
-                        screenSize: _controller.screenSize,
-                        onTogglePlay: () => _controller.togglePlay(context),
-                        playPauseAnim: _controller.playPauseAnim,
-                        data: collapsedData,
-                        lyricsAnim: _controller.lyricsAnim,
-                        onNext: () => _controller.snapToNext(context),
-                        onPrevious: () => _controller.snapToPrev(context),
-                      ),
-                    ],
+                top: safePad.top + edgeVGap,
+                left: outerColLeft,
+                width: colW,
+                height: topBarH,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.center,
+                  child: SizedBox(
+                    width: colW,
+                    child: TopBar(
+                      topRowOpacity: data.topRowOpacity,
+                      bounceProgressValue: data.bounceProgress,
+                      onSecondary: onSecondary,
+                      onSnapToMini: () => _controller.snapToMini(context),
+                      isLandscape: true,
+                    ),
                   ),
                 ),
               ),
+
+            // Bottom Action Row + Queue button slides & fades identically to Portrait mode
+            Positioned(
+              bottom: safePad.bottom + edgeVGap,
+              left: outerColLeft,
+              width: colW,
+              height: actionH,
+              child: AnimatedBuilder(
+                animation: _controller.lyricsAnim,
+                builder: (context, child) {
+                  return Offstage(
+                    offstage: data.opacity == 0.0,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Opacity(
+                        opacity: (data.opacity *
+                                (1.0 - _controller.lyricsAnim.value))
+                            .clamp(0.0, 1.0),
+                        child: Transform.translate(
+                          offset: Offset(
+                            0,
+                            -100.0 * data.inverseProgress +
+                                (100.0 * _controller.lyricsAnim.value),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.center,
+                            child: SizedBox(
+                              width: colW,
+                              child: _buildLandscapeActionRow(
+                                context,
+                                onSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
 
             // Queue view
             QueueView(
@@ -1108,6 +1184,10 @@ class SwipeFadeMask extends SingleChildRenderObjectWidget {
   final double hPadding;
   final double marginH;
   final double fadeWidth;
+  final double? leftInset;
+  final double? rightInset;
+  final double? leftFadeWidth;
+  final double? rightFadeWidth;
 
   const SwipeFadeMask({
     super.key,
@@ -1116,6 +1196,10 @@ class SwipeFadeMask extends SingleChildRenderObjectWidget {
     required this.hPadding,
     this.marginH = 6.0,
     this.fadeWidth = 28.0,
+    this.leftInset,
+    this.rightInset,
+    this.leftFadeWidth,
+    this.rightFadeWidth,
     required Widget super.child,
   });
 
@@ -1127,6 +1211,10 @@ class SwipeFadeMask extends SingleChildRenderObjectWidget {
       hPadding: hPadding,
       marginH: marginH,
       fadeWidth: fadeWidth,
+      leftInset: leftInset,
+      rightInset: rightInset,
+      leftFadeWidth: leftFadeWidth,
+      rightFadeWidth: rightFadeWidth,
     );
   }
 
@@ -1140,7 +1228,11 @@ class SwipeFadeMask extends SingleChildRenderObjectWidget {
       ..fadeProgress = fadeProgress
       ..hPadding = hPadding
       ..marginH = marginH
-      ..fadeWidth = fadeWidth;
+      ..fadeWidth = fadeWidth
+      ..leftInset = leftInset
+      ..rightInset = rightInset
+      ..leftFadeWidth = leftFadeWidth
+      ..rightFadeWidth = rightFadeWidth;
   }
 }
 
@@ -1151,12 +1243,20 @@ class RenderSwipeFadeMask extends RenderProxyBox {
     required double hPadding,
     required double marginH,
     required double fadeWidth,
+    double? leftInset,
+    double? rightInset,
+    double? leftFadeWidth,
+    double? rightFadeWidth,
     RenderBox? child,
   })  : _enabled = enabled,
         _fadeProgress = fadeProgress,
         _hPadding = hPadding,
         _marginH = marginH,
         _fadeWidth = fadeWidth,
+        _leftInset = leftInset,
+        _rightInset = rightInset,
+        _leftFadeWidth = leftFadeWidth,
+        _rightFadeWidth = rightFadeWidth,
         super(child);
 
   bool _enabled;
@@ -1199,6 +1299,38 @@ class RenderSwipeFadeMask extends RenderProxyBox {
     if (_enabled) markNeedsPaint();
   }
 
+  double? _leftInset;
+  double? get leftInset => _leftInset;
+  set leftInset(double? value) {
+    if (_leftInset == value) return;
+    _leftInset = value;
+    if (_enabled) markNeedsPaint();
+  }
+
+  double? _rightInset;
+  double? get rightInset => _rightInset;
+  set rightInset(double? value) {
+    if (_rightInset == value) return;
+    _rightInset = value;
+    if (_enabled) markNeedsPaint();
+  }
+
+  double? _leftFadeWidth;
+  double? get leftFadeWidth => _leftFadeWidth;
+  set leftFadeWidth(double? value) {
+    if (_leftFadeWidth == value) return;
+    _leftFadeWidth = value;
+    if (_enabled) markNeedsPaint();
+  }
+
+  double? _rightFadeWidth;
+  double? get rightFadeWidth => _rightFadeWidth;
+  set rightFadeWidth(double? value) {
+    if (_rightFadeWidth == value) return;
+    _rightFadeWidth = value;
+    if (_enabled) markNeedsPaint();
+  }
+
   @override
   bool get alwaysNeedsCompositing => _enabled;
 
@@ -1210,16 +1342,26 @@ class RenderSwipeFadeMask extends RenderProxyBox {
       ).createShader(bounds);
     }
 
-    final double left = _hPadding + _marginH;
-    final double right = w - _hPadding - _marginH;
-    final double rightFadeWidth = _fadeWidth * _fadeProgress;
-    final double leftFadeWidth = _fadeWidth * _fadeProgress;
+    final double left = (_leftInset ?? (_hPadding + _marginH)).clamp(0.0, w);
+    final double right =
+        (w - (_rightInset ?? (_hPadding + _marginH))).clamp(left, w);
+    final double usableWidth = math.max(0.0, right - left);
+    double resolvedLeftFadeWidth = (_leftFadeWidth ?? _fadeWidth) * _fadeProgress;
+    double resolvedRightFadeWidth =
+        (_rightFadeWidth ?? _fadeWidth) * _fadeProgress;
+    final double totalFade = resolvedLeftFadeWidth + resolvedRightFadeWidth;
+    if (totalFade > usableWidth && totalFade > 0.0) {
+      final double scale = usableWidth / totalFade;
+      resolvedLeftFadeWidth *= scale;
+      resolvedRightFadeWidth *= scale;
+    }
 
     const double stop0 = 0.0;
     final double stop1 = (left / w).clamp(0.0, 1.0);
-    final double stop2 = ((left + leftFadeWidth) / w).clamp(stop1, 1.0);
+    final double stop2 = ((left + resolvedLeftFadeWidth) / w).clamp(stop1, 1.0);
     final double stop4 = (right / w).clamp(stop2, 1.0);
-    final double stop3 = ((right - rightFadeWidth) / w).clamp(stop2, stop4);
+    final double stop3 =
+        ((right - resolvedRightFadeWidth) / w).clamp(stop2, stop4);
     const double stop5 = 1.0;
 
     final Color edgeColor = Color.lerp(
@@ -1245,21 +1387,22 @@ class RenderSwipeFadeMask extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    if (child == null) return;
+    if (child == null) {
+      layer = null;
+      return;
+    }
     if (!_enabled) {
+      layer = null;
       super.paint(context, offset);
       return;
     }
 
-    final Rect rect = offset & size;
-    context.pushLayer(
-      ShaderMaskLayer(
-        shader: _createShader(rect),
-        maskRect: rect,
-        blendMode: BlendMode.dstIn,
-      ),
-      super.paint,
-      offset,
-    );
+    final ShaderMaskLayer shaderLayer = (layer as ShaderMaskLayer?) ?? ShaderMaskLayer();
+    shaderLayer
+      ..shader = _createShader(Offset.zero & size)
+      ..maskRect = offset & size
+      ..blendMode = BlendMode.dstIn;
+    layer = shaderLayer;
+    context.pushLayer(shaderLayer, super.paint, offset);
   }
 }

@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:nix_design/nix_design.dart' show NixThemeData;
 
 /// Centralised Theme generator for Nix.
 /// Uses Material 3 design system with dynamic or custom seed colors.
 abstract final class NixTheme {
+  static const List<ThemeExtension<dynamic>> _nixExtensions = [
+    NixThemeData(listOuterRadius: 16.0),
+  ];
+
   /// Builds a dark theme from a primary seed color.
   static ThemeData buildDarkTheme(Color seedColor, {bool amoled = false}) {
     final baseTheme = ThemeData(
@@ -10,6 +15,7 @@ abstract final class NixTheme {
         seedColor: seedColor,
         brightness: Brightness.dark,
       ),
+      extensions: _nixExtensions,
       splashFactory: NoSplash.splashFactory,
       useMaterial3: true,
     );
@@ -38,6 +44,7 @@ abstract final class NixTheme {
         seedColor: seedColor,
         brightness: Brightness.light,
       ),
+      extensions: _nixExtensions,
       splashFactory: NoSplash.splashFactory,
       useMaterial3: true,
     );

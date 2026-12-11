@@ -13,8 +13,8 @@
 // 9. Portrait boundary gestures (dragging onto header slot 0, dragging header, dragging footer)
 // 10. System playlist immutability guard
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nix_design/nix_design.dart' show NixListView;
 
 import 'package:nix/models/music/album.dart';
 import 'package:nix/models/music/artist.dart';
@@ -73,7 +73,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
       reorderableWidgetCall(reorderableList, 0, 3);
       await tester.pumpAndSettle();
 
@@ -91,7 +91,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
       reorderableWidgetCall(reorderableList, 0, 11);
       await tester.pumpAndSettle();
 
@@ -110,7 +110,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
 
       // Swap 0 -> 1: ['Track 2', 'Track 1', 'Track 3', 'Track 4']
       reorderableWidgetCall(reorderableList, 0, 1);
@@ -139,7 +139,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
       // Moving Track 2 (index 1) to bottom (index 3)
       reorderableWidgetCall(reorderableList, 1, 3);
       await tester.pumpAndSettle();
@@ -157,7 +157,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
       reorderableWidgetCall(reorderableList, 3, 0);
       await tester.pumpAndSettle();
 
@@ -174,7 +174,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
 
       // Swap 3 -> 2: ['Track 1', 'Track 2', 'Track 4', 'Track 3']
       reorderableWidgetCall(reorderableList, 3, 2);
@@ -203,7 +203,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
 
       // Step 1: Drag 0 to 3 -> ['Track 2', 'Track 3', 'Track 4', 'Track 1']
       reorderableWidgetCall(reorderableList, 0, 3);
@@ -223,7 +223,7 @@ void main() {
   });
 
   group('Portrait Track Reordering Stress Matrix', () {
-    testWidgets('P1: Drag track 1 to bottom (1 -> 4) in portrait', (tester) async {
+    testWidgets('P1: Drag track 0 to bottom (0 -> 3) in portrait', (tester) async {
       tester.setPortrait(E2EResolutions.phonePortrait);
       await tester.pumpWidget(wrapWithE2EProviders(
         const PlaylistViewPage(playlistName: '4-Track Playlist', playlistId: 'pl_4'),
@@ -231,9 +231,8 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
-      // In portrait: 0 is header, tracks are 1..4. Drag track 1 (Track 1) to 4 (bottom)
-      reorderableWidgetCall(reorderableList, 1, 4);
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
+      reorderableWidgetCall(reorderableList, 0, 3);
       await tester.pumpAndSettle();
 
       final pl = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_4');
@@ -242,7 +241,7 @@ void main() {
       expect(titles.last, 'Track 1');
     });
 
-    testWidgets('P2: Drag track 1 down adjacent (1 -> 2) in portrait', (tester) async {
+    testWidgets('P2: Drag track 0 down adjacent (0 -> 1) in portrait', (tester) async {
       tester.setPortrait(E2EResolutions.phonePortrait);
       await tester.pumpWidget(wrapWithE2EProviders(
         const PlaylistViewPage(playlistName: '4-Track Playlist', playlistId: 'pl_4'),
@@ -250,15 +249,15 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
-      reorderableWidgetCall(reorderableList, 1, 2);
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
+      reorderableWidgetCall(reorderableList, 0, 1);
       await tester.pumpAndSettle();
 
       final pl = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_4');
       expect(pl.tracks.map((t) => t.title).toList(), ['Track 2', 'Track 1', 'Track 3', 'Track 4']);
     });
 
-    testWidgets('P3: Drag track 4 to top (4 -> 1) in portrait', (tester) async {
+    testWidgets('P3: Drag track 3 to top (3 -> 0) in portrait', (tester) async {
       tester.setPortrait(E2EResolutions.phonePortrait);
       await tester.pumpWidget(wrapWithE2EProviders(
         const PlaylistViewPage(playlistName: '4-Track Playlist', playlistId: 'pl_4'),
@@ -266,8 +265,8 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
-      reorderableWidgetCall(reorderableList, 4, 1);
+      final reorderableList = tester.widget<NixListView>(find.byType(NixListView));
+      reorderableWidgetCall(reorderableList, 3, 0);
       await tester.pumpAndSettle();
 
       final pl = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_4');
@@ -275,7 +274,7 @@ void main() {
       expect(pl.tracks.first.title, 'Track 4');
     });
 
-    testWidgets('P4: Drag track 4 onto header slot 0 (4 -> 0) in portrait is clamped cleanly', (tester) async {
+    testWidgets('P4: Header and footer are isolated outside NixListView in portrait', (tester) async {
       tester.setPortrait(E2EResolutions.phonePortrait);
       await tester.pumpWidget(wrapWithE2EProviders(
         const PlaylistViewPage(playlistName: '4-Track Playlist', playlistId: 'pl_4'),
@@ -283,42 +282,15 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
-      reorderableWidgetCall(reorderableList, 4, 0);
-      await tester.pumpAndSettle();
-
-      final pl = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_4');
-      expect(pl.tracks.map((t) => t.title).toList(), ['Track 4', 'Track 1', 'Track 2', 'Track 3']);
-    });
-
-    testWidgets('P5: Dragging header (0 -> 2) or footer (5 -> 2) in portrait is ignored', (tester) async {
-      tester.setPortrait(E2EResolutions.phonePortrait);
-      await tester.pumpWidget(wrapWithE2EProviders(
-        const PlaylistViewPage(playlistName: '4-Track Playlist', playlistId: 'pl_4'),
-        ctx,
-      ));
-      await tester.pumpAndSettle();
-
-      final reorderableList = tester.widget<ReorderableListView>(find.byType(ReorderableListView));
-      // Dragging header (index 0)
-      reorderableWidgetCall(reorderableList, 0, 2);
-      await tester.pumpAndSettle();
-
-      var pl = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_4');
-      expect(pl.tracks.map((t) => t.title).toList(), ['Track 1', 'Track 2', 'Track 3', 'Track 4']);
-
-      // Dragging footer (index 5)
-      reorderableWidgetCall(reorderableList, 5, 2);
-      await tester.pumpAndSettle();
-
-      pl = ctx.musicProvider.playlists.firstWhere((p) => p.id == 'pl_4');
-      expect(pl.tracks.map((t) => t.title).toList(), ['Track 1', 'Track 2', 'Track 3', 'Track 4']);
+      final nixList = tester.widget<NixListView>(find.byType(NixListView));
+      expect(nixList.itemCount, 4);
+      expect(nixList.reorderable, isTrue);
     });
   });
 
 
 }
 
-void reorderableWidgetCall(ReorderableListView widget, int oldIndex, int newIndex) {
-  widget.onReorderItem?.call(oldIndex, newIndex);
+void reorderableWidgetCall(NixListView widget, int oldIndex, int newIndex) {
+  widget.onReorder?.call(oldIndex, newIndex);
 }

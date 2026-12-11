@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:nix/ui/widgets/buttons/expressive_button.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
-import 'package:nix/ui/widgets/tiles/card_list_tile.dart';
 
 class TrackInfoDialog extends StatelessWidget {
   const TrackInfoDialog({
@@ -41,34 +41,37 @@ class TrackInfoDialog extends StatelessWidget {
       trackId: trackId,
       titleAlignment: CrossAxisAlignment.start,
       children: [
-        CardListTile(
-          title: "Album",
-          subtitle: album,
-          icon: FlutterRemix.disc_line,
-          isFirst: true,
-          onTap: () {},
-        ),
-        const SizedBox(height: 2.5),
-        CardListTile(
-          title: "Duration",
-          subtitle: duration,
-          icon: FlutterRemix.time_line,
-          onTap: () {},
-        ),
-        const SizedBox(height: 2.5),
-        CardListTile(
-          title: "Size",
-          subtitle: size,
-          icon: FlutterRemix.hard_drive_2_line,
-          onTap: () {},
-        ),
-        const SizedBox(height: 2.5),
-        CardListTile(
-          title: "File Path",
-          subtitle: filePath,
-          icon: FlutterRemix.folder_music_line,
-          isLast: true,
-          onTap: () {},
+        NixGroupedSection(
+          children: [
+            buildNixCardItem(
+              context,
+              title: "Album",
+              subtitle: album,
+              icon: FlutterRemix.disc_line,
+              onTap: () {},
+            ),
+            buildNixCardItem(
+              context,
+              title: "Duration",
+              subtitle: duration,
+              icon: FlutterRemix.time_line,
+              onTap: () {},
+            ),
+            buildNixCardItem(
+              context,
+              title: "Size",
+              subtitle: size,
+              icon: FlutterRemix.hard_drive_2_line,
+              onTap: () {},
+            ),
+            buildNixCardItem(
+              context,
+              title: "File Path",
+              subtitle: filePath,
+              icon: FlutterRemix.folder_music_line,
+              onTap: () {},
+            ),
+          ],
         ),
         const SizedBox(height: 12),
         SizedBox(

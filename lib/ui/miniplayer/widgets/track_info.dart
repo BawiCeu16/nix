@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +24,7 @@ class TrackInfo extends StatefulWidget {
   final Animation<double> lyricsAnim;
   final VoidCallback onToggleLyrics;
   final bool isLandscape;
+  final double landscapeProgress;
 
   const TrackInfo({
     super.key,
@@ -38,6 +40,7 @@ class TrackInfo extends StatefulWidget {
     required this.lyricsAnim,
     required this.onToggleLyrics,
     this.isLandscape = false,
+    this.landscapeProgress = 1.0,
   });
 
   @override
@@ -52,7 +55,12 @@ class _TrackInfoState extends State<TrackInfo> {
     final artist = track?.artist ?? '';
     final bool isNowPlaying =
         widget.data.clampedProgress > 0.8 && widget.data.queueProgress < 0.2;
-    final bool isMiniplayer = widget.data.clampedProgress < 0.5;
+    final bool isMiniplayer = widget.isLandscape
+        ? widget.landscapeProgress < 0.5
+        : widget.data.clampedProgress < 0.5;
+    final double fontProgress = widget.isLandscape
+        ? widget.landscapeProgress.clamp(0.0, 1.0)
+        : widget.data.bounceProgress;
     final animDuration = isMiniplayer ? NixDurations.medium : Duration.zero;
 
     final column = Column(
@@ -89,7 +97,7 @@ class _TrackInfoState extends State<TrackInfo> {
                 fontSize: rangeProgress(
                   a: 18.0,
                   b: 24.0 - (5.0 * widget.lyricsAnim.value),
-                  c: widget.data.bounceProgress,
+                  c: fontProgress,
                 ),
                 fontWeight: FontWeight.w600,
                 height: 1,
@@ -121,7 +129,7 @@ class _TrackInfoState extends State<TrackInfo> {
               fontSize: rangeProgress(
                 a: 15.0,
                 b: 17.0 - (3.0 * widget.lyricsAnim.value),
-                c: widget.data.bounceProgress,
+                c: fontProgress,
               ),
               color: Theme.of(
                 context,
@@ -132,7 +140,8 @@ class _TrackInfoState extends State<TrackInfo> {
       ],
     );
 
-    if (isMiniplayer && !widget.isLandscape) {
+    if (isMiniplayer &&
+        (!widget.isLandscape || widget.landscapeProgress < 0.25)) {
       return MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
         child: column,
@@ -159,20 +168,88 @@ class _TrackInfoState extends State<TrackInfo> {
     );
 
     if (widget.isLandscape) {
+      final double morphT = widget.landscapeProgress.clamp(0.0, 1.0);
       return Material(
         type: MaterialType.transparency,
-        child: AnimatedBuilder(
-          animation: Listenable.merge([widget.sAnim, widget.lyricsAnim]),
-          builder: (context, child) {
-            final double sVal = widget.sAnim.value;
-            final double absSVal = sVal.abs().clamp(0.0, 1.0);
-            final double currentOpacity = (1.0 - absSVal).clamp(0.0, 1.0);
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-              child: Opacity(
-                opacity: currentOpacity,
-                child: _buildSingleTrackInfo(context, effectiveTrack),
-              ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return AnimatedBuilder(
+              animation: Listenable.merge([widget.sAnim, widget.lyricsAnim]),
+              builder: (context, child) {
+                final double sVal = widget.sAnim.value;
+                final double absSVal = sVal.abs().clamp(0.0, 1.0);
+                final double currentOpacity = (1.0 - absSVal).clamp(0.0, 1.0);
+                final double incomingOpacity = absSVal;
+                final double hPad = 16.0 * morphT;
+                final double vPad = 4.0 * morphT;
+                final double boundedW = constraints.hasBoundedWidth
+                    ? (constraints.maxWidth - (hPad * 2.0)).clamp(
+                        0.0,
+                        double.infinity,
+                      )
+                    : 320.0;
+
+                Widget buildFittedInfo(Track? track) {
+                  return FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: boundedW,
+                      child: _buildSingleTrackInfo(context, track),
+                    ),
+                  );
+                }
+
+                final double slideSpan =
+                    math.max(boundedW + 36.0, 120.0);
+
+                return Transform.translate(
+                  offset: Offset(
+                    -sVal * slideSpan / widget.stParallax,
+                    0,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: hPad,
+                      vertical: vPad,
+                    ),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        if (sVal > 0.001)
+                          Positioned.fill(
+                            child: Transform.translate(
+                              offset: Offset(slideSpan, 0),
+                              child: Opacity(
+                                opacity: incomingOpacity,
+                                child: buildFittedInfo(nextTrack),
+                              ),
+                            ),
+                          ),
+                        if (sVal < -0.001)
+                          Positioned.fill(
+                            child: Transform.translate(
+                              offset: Offset(-slideSpan, 0),
+                              child: Opacity(
+                                opacity: incomingOpacity,
+                                child: buildFittedInfo(previousTrack),
+                              ),
+                            ),
+                          ),
+                        Positioned.fill(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Opacity(
+                              opacity: currentOpacity,
+                              child: buildFittedInfo(effectiveTrack),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             );
           },
         ),

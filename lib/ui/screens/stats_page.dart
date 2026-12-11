@@ -15,6 +15,7 @@ import 'package:nix/ui/widgets/common/nix_bottom_spacer.dart';
 import 'package:nix/ui/widgets/common/nix_empty_state.dart';
 import 'package:nix/ui/widgets/common/nix_section_header.dart';
 import 'package:nix/ui/widgets/tiles/nix_choice_chip.dart';
+import 'package:nix_design/nix_design.dart';
 
 class StatsPage extends StatefulWidget {
   const StatsPage({super.key});
@@ -414,91 +415,89 @@ class _StatsPageState extends State<StatsPage> {
       );
     }
 
-    return Column(
+    return NixListView.builder(
       key: const ValueKey('top_songs'),
-      children: List.generate(songs.length, (index) {
+      enableContainer: false,
+      padding: EdgeInsets.zero,
+      gap: 2.5,
+      outerItemRadius: 16.0,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: songs.length,
+      itemBuilder: (context, index) {
         final stat = songs[index];
         final rank = index + 1;
         final ratio = (stat.playCount / maxPlays).clamp(0.04, 1.0);
-        final isFirst = index == 0;
-        final isLast = index == songs.length - 1;
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 2.5),
-          child: _StatsGroupedTile(
-            isFirst: isFirst,
-            isLast: isLast,
-            onTap: () {
-              _controller.playTrack(
-                context,
-                stat.track,
-                songs.map((s) => s.track).toList(),
-              );
-            },
-            bottomAccentRatio: ratio,
-            bottomAccentColor: _getRankColor(rank, colorScheme),
-            child: Row(
-              children: [
-                _buildRankBadge(context, rank),
-                const SizedBox(width: 10),
-                NixArtwork(
-                  id: stat.track.id,
-                  type: ArtworkType.AUDIO,
-                  width: 44,
-                  height: 44,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        stat.track.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
+        return _buildStatsListItem(
+          context: context,
+          onTap: () {
+            _controller.playTrack(
+              context,
+              stat.track,
+              songs.map((s) => s.track).toList(),
+            );
+          },
+          bottomAccentRatio: ratio,
+          bottomAccentColor: _getRankColor(rank, colorScheme),
+          child: Row(
+            children: [
+              _buildRankBadge(context, rank),
+              const SizedBox(width: 10),
+              NixArtwork(
+                id: stat.track.id,
+                type: ArtworkType.AUDIO,
+                width: 44,
+                height: 44,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      stat.track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        stat.track.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                  child: Text(
-                    '${stat.playCount} ${stat.playCount == 1 ? 'play' : 'plays'}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurfaceVariant,
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      stat.track.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Text(
+                  '${stat.playCount} ${stat.playCount == 1 ? 'play' : 'plays'}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
-      }),
+      },
     );
   }
 
@@ -520,105 +519,103 @@ class _StatsPageState extends State<StatsPage> {
       );
     }
 
-    return Column(
+    return NixListView.builder(
       key: const ValueKey('top_artists'),
-      children: List.generate(artists.length, (index) {
+      enableContainer: false,
+      padding: EdgeInsets.zero,
+      gap: 2.5,
+      outerItemRadius: 16.0,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: artists.length,
+      itemBuilder: (context, index) {
         final artist = artists[index];
         final rank = index + 1;
         final ratio = (artist.totalPlayCount / maxPlays).clamp(0.04, 1.0);
-        final isFirst = index == 0;
-        final isLast = index == artists.length - 1;
         final firstTrackId = _controller.getFirstTrackIdForArtist(
           artist.artistName,
         );
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 2.5),
-          child: _StatsGroupedTile(
-            isFirst: isFirst,
-            isLast: isLast,
-            onTap: () {
-              _controller.openArtistDetails(context, artist.artistName);
-            },
-            bottomAccentRatio: ratio,
-            bottomAccentColor: _getRankColor(rank, colorScheme),
-            child: Row(
-              children: [
-                _buildRankBadge(context, rank),
-                const SizedBox(width: 10),
-                if (firstTrackId != null)
-                  NixArtwork(
-                    id: firstTrackId,
-                    type: ArtworkType.AUDIO,
-                    width: 44,
-                    height: 44,
-                    borderRadius: BorderRadius.circular(100),
-                  )
-                else
-                  CircleAvatar(
-                    radius: 22,
-                    backgroundColor: colorScheme.secondaryContainer,
-                    child: Icon(
-                      FlutterRemix.user_3_fill,
-                      color: colorScheme.onSecondaryContainer,
-                      size: 18,
-                    ),
+        return _buildStatsListItem(
+          context: context,
+          onTap: () {
+            _controller.openArtistDetails(context, artist.artistName);
+          },
+          bottomAccentRatio: ratio,
+          bottomAccentColor: _getRankColor(rank, colorScheme),
+          child: Row(
+            children: [
+              _buildRankBadge(context, rank),
+              const SizedBox(width: 10),
+              if (firstTrackId != null)
+                NixArtwork(
+                  id: firstTrackId,
+                  type: ArtworkType.AUDIO,
+                  width: 44,
+                  height: 44,
+                  borderRadius: BorderRadius.circular(100),
+                )
+              else
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: colorScheme.secondaryContainer,
+                  child: Icon(
+                    FlutterRemix.user_3_fill,
+                    color: colorScheme.onSecondaryContainer,
+                    size: 18,
                   ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        artist.artistName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
+                ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      artist.artistName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${artist.trackCount} ${artist.trackCount == 1 ? 'track' : 'tracks'} played',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                  child: Text(
-                    '${artist.totalPlayCount} ${artist.totalPlayCount == 1 ? 'play' : 'plays'}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurfaceVariant,
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${artist.trackCount} ${artist.trackCount == 1 ? 'track' : 'tracks'} played',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Text(
+                  '${artist.totalPlayCount} ${artist.totalPlayCount == 1 ? 'play' : 'plays'}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(width: 6),
-                Icon(
-                  FlutterRemix.arrow_right_s_line,
-                  size: 18,
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                FlutterRemix.arrow_right_s_line,
+                size: 18,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+              ),
+            ],
           ),
         );
-      }),
+      },
     );
   }
 
@@ -637,88 +634,125 @@ class _StatsPageState extends State<StatsPage> {
       );
     }
 
-    return Column(
+    return NixListView.builder(
       key: const ValueKey('history'),
-      children: List.generate(history.length, (index) {
+      enableContainer: false,
+      padding: EdgeInsets.zero,
+      gap: 2.5,
+      outerItemRadius: 16.0,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: history.length,
+      itemBuilder: (context, index) {
         final item = history[index];
-        final isFirst = index == 0;
-        final isLast = index == history.length - 1;
         final relativeTime = StatsController.formatRelativeTime(
           item.lastPlayed,
         );
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 2.5),
-          child: _StatsGroupedTile(
-            isFirst: isFirst,
-            isLast: isLast,
-            onTap: () {
-              _controller.playTrack(
-                context,
-                item.track,
-                history.map((h) => h.track).toList(),
-              );
-            },
-            child: Row(
-              children: [
-                NixArtwork(
-                  id: item.track.id,
-                  type: ArtworkType.AUDIO,
-                  width: 44,
-                  height: 44,
+        return _buildStatsListItem(
+          context: context,
+          onTap: () {
+            _controller.playTrack(
+              context,
+              item.track,
+              history.map((h) => h.track).toList(),
+            );
+          },
+          child: Row(
+            children: [
+              NixArtwork(
+                id: item.track.id,
+                type: ArtworkType.AUDIO,
+                width: 44,
+                height: 44,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.track.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.track.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        item.track.artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                child: Text(
+                  relativeTime,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    relativeTime,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
-      }),
+      },
+    );
+  }
+
+  Widget _buildStatsListItem({
+    required BuildContext context,
+    required VoidCallback onTap,
+    required Widget child,
+    double? bottomAccentRatio,
+    Color? bottomAccentColor,
+  }) {
+    return NixListItem(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      contentPadding: EdgeInsets.zero,
+      onTap: onTap,
+      child: Stack(
+        children: [
+          if (bottomAccentRatio != null && bottomAccentColor != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: bottomAccentRatio,
+                child: Container(
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: bottomAccentColor.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: child,
+          ),
+        ],
+      ),
     );
   }
 
@@ -1180,110 +1214,5 @@ class _DonutChartPainter extends CustomPainter {
         oldDelegate.colors != colors ||
         oldDelegate.selectedIndex != selectedIndex ||
         oldDelegate.strokeWidth != strokeWidth;
-  }
-}
-
-/// Nix-styled interactive grouped tile container with continuous corner radii and micro-scaling
-class _StatsGroupedTile extends StatefulWidget {
-  final Widget child;
-  final VoidCallback onTap;
-  final bool isFirst;
-  final bool isLast;
-  final double? bottomAccentRatio;
-  final Color? bottomAccentColor;
-
-  const _StatsGroupedTile({
-    required this.child,
-    required this.onTap,
-    this.isFirst = false,
-    this.isLast = false,
-    this.bottomAccentRatio,
-    this.bottomAccentColor,
-  });
-
-  @override
-  State<_StatsGroupedTile> createState() => _StatsGroupedTileState();
-}
-
-class _StatsGroupedTileState extends State<_StatsGroupedTile> {
-  bool _isPressed = false;
-
-  void _setPressed(bool pressed) {
-    if (_isPressed != pressed && mounted) {
-      setState(() => _isPressed = pressed);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final defaultRadius = BorderRadius.only(
-      topLeft: Radius.circular(widget.isFirst ? 16 : 5),
-      topRight: Radius.circular(widget.isFirst ? 16 : 5),
-      bottomLeft: Radius.circular(widget.isLast ? 16 : 5),
-      bottomRight: Radius.circular(widget.isLast ? 16 : 5),
-    );
-
-    final targetRadius = _isPressed
-        ? BorderRadius.circular(100.0)
-        : defaultRadius;
-    final targetScale = _isPressed ? 0.98 : 1.0;
-
-    return GestureDetector(
-      onTapDown: (_) => _setPressed(true),
-      onTapUp: (_) => _setPressed(false),
-      onTapCancel: () => _setPressed(false),
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: targetScale,
-        duration: NixDurations.short,
-        curve: NixCurves.expressiveEmphasized,
-        child: AnimatedContainer(
-          duration: NixDurations.micro,
-          curve: NixCurves.expressiveEmphasized,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: targetRadius,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: widget.onTap,
-              child: Stack(
-                children: [
-                  if (widget.bottomAccentRatio != null &&
-                      widget.bottomAccentColor != null)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: widget.bottomAccentRatio!,
-                        child: Container(
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: widget.bottomAccentColor!.withValues(
-                              alpha: 0.75,
-                            ),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: widget.child,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
