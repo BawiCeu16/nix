@@ -426,8 +426,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Populate search history directly in provider
-        ctx.settingsProvider.addSearchQuery('Rock');
+        // Populate search history in real-async zone so Hive I/O settles cleanly
+        await tester.runAsync(() async {
+          ctx.settingsProvider.addSearchQuery('Rock');
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 

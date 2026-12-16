@@ -1,7 +1,8 @@
+import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 import 'package:nix/core/motion.dart';
 
-/// A Material 3 Expressive button that animates its scale and border radius when pressed.
+/// A Material 3 Expressive button that animates its scale and border radius with Motor springs.
 class ExpressiveButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final Widget child;
@@ -26,56 +27,58 @@ class _ExpressiveButtonState extends State<ExpressiveButton> {
     final colorScheme = Theme.of(context).colorScheme;
     final enabled = widget.onPressed != null;
 
-    final targetRadius = _isPressed ? 15.0 : 100.0;
-    final targetScale = _isPressed ? 0.95 : 1.0;
+    return SingleMotionBuilder(
+      value: _isPressed ? 1.0 : 0.0,
+      motion: NixSprings.buttonPress,
+      builder: (context, pressT, child) {
+        final double clampedT = pressT.clamp(0.0, 1.0);
+        final double scale = lerpDouble(1.0, 0.95, pressT)!;
+        final double radius = lerpDouble(100.0, 15.0, clampedT)!;
 
-    return AnimatedScale(
-      scale: targetScale,
-      duration: NixDurations.short,
-      curve: NixCurves.springy,
-      child: AnimatedContainer(
-        duration: NixDurations.fast,
-        curve: NixCurves.expressiveDecelerated,
-        decoration: BoxDecoration(
-          color: enabled
-              ? colorScheme.primary
-              : colorScheme.onSurface.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(targetRadius),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onPressed,
-            onHighlightChanged: (isHighlighted) {
-              if (enabled) {
-                setState(() {
-                  _isPressed = isHighlighted;
-                });
-              }
-            },
-            child: Padding(
-              padding: widget.padding,
-              child: IconTheme(
-                data: IconThemeData(
+        return Transform.scale(
+          scale: scale,
+          child: Container(
+            decoration: BoxDecoration(
+              color: enabled
+                  ? colorScheme.primary
+                  : colorScheme.onSurface.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(radius),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
+        );
+      },
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onPressed,
+          onHighlightChanged: (isHighlighted) {
+            if (enabled) {
+              setState(() {
+                _isPressed = isHighlighted;
+              });
+            }
+          },
+          child: Padding(
+            padding: widget.padding,
+            child: IconTheme(
+              data: IconThemeData(
+                color: enabled
+                    ? colorScheme.onPrimary
+                    : colorScheme.onPrimaryContainer.withValues(alpha: 0.38),
+              ),
+              child: DefaultTextStyle(
+                style: Theme.of(context).textTheme.labelLarge!.copyWith(
                   color: enabled
                       ? colorScheme.onPrimary
                       : colorScheme.onPrimaryContainer.withValues(alpha: 0.38),
+                  fontWeight: FontWeight.w600,
                 ),
-                child: DefaultTextStyle(
-                  style: Theme.of(context).textTheme.labelLarge!.copyWith(
-                    color: enabled
-                        ? colorScheme.onPrimary
-                        : colorScheme.onPrimaryContainer.withValues(
-                            alpha: 0.38,
-                          ),
-                    fontWeight: FontWeight.w600,
-                  ),
-                  child: Center(
-                    widthFactor: 1.0,
-                    heightFactor: 1.0,
-                    child: widget.child,
-                  ),
+                child: Center(
+                  widthFactor: 1.0,
+                  heightFactor: 1.0,
+                  child: widget.child,
                 ),
               ),
             ),

@@ -7,7 +7,10 @@ import 'package:nix/services/lyrics_service.dart';
 
 /// Reactive provider managing active track lyrics state and position synchronization.
 class LyricsProvider with ChangeNotifier {
-  final LyricsService _service = LyricsService();
+  final LyricsService _service;
+
+  LyricsProvider({LyricsService? service})
+      : _service = service ?? LyricsService();
 
   SettingsProvider? _settingsProvider;
   CurrentMusicProvider? _currentMusicProvider;
@@ -16,10 +19,17 @@ class LyricsProvider with ChangeNotifier {
   List<LyricLine>? _syncedLyrics;
   bool _isLoading = false;
   int? _fetchedTrackId;
+  int? _lastKnownTrackId;
+  int _fetchGeneration = 0;
   int _currentIndex = -1;
   bool _activeSync = false;
 
+  static const Duration _playbackSyncLead = Duration(milliseconds: 220);
+  static const Duration _subTickScheduleWindow = Duration(milliseconds: 600);
+
   StreamSubscription<Duration>? _positionSubscription;
+  StreamSubscription<bool>? _playingSubscription;
+  Timer? _nextLineTimer;
 
   // Getters
   String? get plainLyrics => _plainLyrics;
@@ -31,12 +41,14 @@ class LyricsProvider with ChangeNotifier {
 
   void update(SettingsProvider settings, CurrentMusicProvider currentMusic) {
     _settingsProvider = settings;
-    final bool trackChanged =
-        currentMusic.currentTrack?.id !=
-        _currentMusicProvider?.currentTrack?.id;
+    final int? newTrackId = currentMusic.currentTrack?.id;
+    final bool trackChanged = newTrackId != _lastKnownTrackId;
+    _lastKnownTrackId = newTrackId;
     _currentMusicProvider = currentMusic;
 
     if (trackChanged) {
+      _fetchGeneration++;
+      _isLoading = false;
       _fetchedTrackId = null;
       _plainLyrics = null;
       _syncedLyrics = null;
@@ -44,7 +56,12 @@ class LyricsProvider with ChangeNotifier {
       _cancelPositionSubscription();
 
       if (_activeSync) {
-        checkAndFetch();
+        Future.microtask(() {
+          if (_currentMusicProvider?.currentTrack?.id == newTrackId &&
+              _activeSync) {
+            checkAndFetch();
+          }
+        });
       }
     }
   }
@@ -70,7 +87,9 @@ class LyricsProvider with ChangeNotifier {
 
     if (cached != null) {
       if (track.id != _fetchedTrackId) {
-        fetchLyrics(track);
+        _fetchedTrackId = track.id;
+        _isLoading = false;
+        _handleLyricsData(cached);
       }
       return;
     }
@@ -81,6 +100,7 @@ class LyricsProvider with ChangeNotifier {
   }
 
   Future<void> fetchLyrics(Track track) async {
+    final int gen = ++_fetchGeneration;
     _isLoading = true;
     _plainLyrics = null;
     _syncedLyrics = null;
@@ -91,28 +111,42 @@ class LyricsProvider with ChangeNotifier {
     try {
       final saveOffline = _settingsProvider?.saveLyricsOffline ?? true;
       final data = await _service.fetchLyrics(track, saveOffline: saveOffline);
+      if (gen != _fetchGeneration ||
+          _currentMusicProvider?.currentTrack?.id != track.id) {
+        return;
+      }
 
       if (data != null) {
         _handleLyricsData(data);
       } else {
         _plainLyrics = "Lyrics not found.";
         _syncedLyrics = null;
+        _currentIndex = -1;
+        _cancelPositionSubscription();
         notifyListeners();
       }
     } catch (e) {
+      if (gen != _fetchGeneration ||
+          _currentMusicProvider?.currentTrack?.id != track.id) {
+        return;
+      }
       _plainLyrics = "Error fetching lyrics.";
       _syncedLyrics = null;
+      _currentIndex = -1;
+      _cancelPositionSubscription();
       notifyListeners();
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (gen == _fetchGeneration && _isLoading) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
   void _handleLyricsData(Map<String, dynamic> data) {
     if (data['syncedLyrics'] != null &&
-        data['syncedLyrics'].toString().isNotEmpty) {
-      final parsed = _service.parseLrc(data['syncedLyrics']);
+        data['syncedLyrics'].toString().trim().isNotEmpty) {
+      final parsed = _service.parseLrc(data['syncedLyrics'].toString());
       if (parsed.isNotEmpty) {
         _syncedLyrics = parsed;
         _plainLyrics = null;
@@ -121,8 +155,16 @@ class LyricsProvider with ChangeNotifier {
         return;
       }
     }
-    _plainLyrics = data['plainLyrics'] ?? "Lyrics not found.";
+    final plainRaw = data['plainLyrics']?.toString().trim();
+    if (plainRaw != null && plainRaw.isNotEmpty) {
+      _plainLyrics = plainRaw;
+    } else if (data['instrumental'] == true) {
+      _plainLyrics = "Instrumental track.";
+    } else {
+      _plainLyrics = "Lyrics not found.";
+    }
     _syncedLyrics = null;
+    _currentIndex = -1;
     notifyListeners();
     _updatePositionListener();
   }
@@ -140,6 +182,13 @@ class LyricsProvider with ChangeNotifier {
       _positionSubscription ??= currentMusic.positionStream.listen((pos) {
         _updateIndexForPosition(pos);
       });
+      _playingSubscription ??= currentMusic.isPlayingStream.listen((playing) {
+        if (!playing) {
+          _cancelNextLineTimer();
+        } else {
+          _updateIndexForPosition(currentMusic.position);
+        }
+      });
     } else {
       _cancelPositionSubscription();
     }
@@ -149,13 +198,16 @@ class LyricsProvider with ChangeNotifier {
     final lyrics = _syncedLyrics;
     if (lyrics == null || lyrics.isEmpty) return;
 
+    final bool isPlaying = _currentMusicProvider?.isPlaying ?? false;
+    final Duration effectivePos = isPlaying ? pos + _playbackSyncLead : pos;
+
     int low = 0;
     int high = lyrics.length - 1;
     int newIndex = -1;
 
     while (low <= high) {
       final mid = (low + high) >> 1;
-      if (lyrics[mid].time <= pos) {
+      if (lyrics[mid].time <= effectivePos) {
         newIndex = mid;
         low = mid + 1;
       } else {
@@ -163,15 +215,53 @@ class LyricsProvider with ChangeNotifier {
       }
     }
 
-    if (newIndex != _currentIndex && newIndex != -1) {
+    if (newIndex != _currentIndex) {
       _currentIndex = newIndex;
       notifyListeners();
     }
+
+    _scheduleNextLineBoundary(pos, newIndex, lyrics, isPlaying: isPlaying);
+  }
+
+  void _scheduleNextLineBoundary(
+    Duration pos,
+    int currentIdx,
+    List<LyricLine> lyrics, {
+    required bool isPlaying,
+  }) {
+    _cancelNextLineTimer();
+    if (!isPlaying || !_activeSync) return;
+
+    final int nextIdx = currentIdx + 1;
+    if (nextIdx < 0 || nextIdx >= lyrics.length) return;
+
+    final Duration triggerPos = lyrics[nextIdx].time - _playbackSyncLead;
+    final Duration delta = triggerPos - pos;
+    if (delta <= Duration.zero || delta > _subTickScheduleWindow) return;
+
+    final double speed =
+        (_settingsProvider?.playbackSpeed ?? 1.0).clamp(0.25, 4.0);
+    final int wallDelayMs = (delta.inMilliseconds / speed).round();
+    if (wallDelayMs <= 0) return;
+
+    _nextLineTimer = Timer(Duration(milliseconds: wallDelayMs), () {
+      _nextLineTimer = null;
+      if (!_activeSync || _currentMusicProvider?.isPlaying != true) return;
+      _updateIndexForPosition(pos + delta);
+    });
+  }
+
+  void _cancelNextLineTimer() {
+    _nextLineTimer?.cancel();
+    _nextLineTimer = null;
   }
 
   void _cancelPositionSubscription() {
+    _cancelNextLineTimer();
     _positionSubscription?.cancel();
     _positionSubscription = null;
+    _playingSubscription?.cancel();
+    _playingSubscription = null;
   }
 
   Future<List<dynamic>?> searchLyrics(String title, String artist) async {
@@ -191,6 +281,9 @@ class LyricsProvider with ChangeNotifier {
   }
 
   void selectManualLyrics(Map<String, dynamic> result, String cacheKey) {
+    _fetchGeneration++;
+    _isLoading = false;
+    _fetchedTrackId = _currentMusicProvider?.currentTrack?.id;
     _handleLyricsData(result);
     final settings = _settingsProvider;
     if (settings?.saveLyricsOffline == true) {
@@ -199,14 +292,22 @@ class LyricsProvider with ChangeNotifier {
   }
 
   void setLyricsNotFound() {
+    _fetchGeneration++;
+    _isLoading = false;
     _plainLyrics = "Lyrics not found.";
     _syncedLyrics = null;
+    _currentIndex = -1;
+    _cancelPositionSubscription();
     notifyListeners();
   }
 
   void setLyricsError() {
+    _fetchGeneration++;
+    _isLoading = false;
     _plainLyrics = "Error fetching lyrics.";
     _syncedLyrics = null;
+    _currentIndex = -1;
+    _cancelPositionSubscription();
     notifyListeners();
   }
 

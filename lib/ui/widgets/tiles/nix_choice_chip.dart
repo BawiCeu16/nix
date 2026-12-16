@@ -1,3 +1,4 @@
+import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 import 'package:nix/core/motion.dart';
 
@@ -37,55 +38,68 @@ class _NixChoiceChipState<T> extends State<NixChoiceChip<T>> {
     final isSelected = widget.value == widget.groupValue;
     final colorScheme = Theme.of(context).colorScheme;
 
-    final targetScale = _isPressed ? 0.96 : 1.0;
-
     return GestureDetector(
       onTapDown: (_) => _setPressed(true),
       onTapUp: (_) => _setPressed(false),
       onTapCancel: () => _setPressed(false),
       onTap: () => widget.onChanged(widget.value),
-      child: AnimatedScale(
-        scale: targetScale,
-        duration: NixDurations.short,
-        curve: NixCurves.springy,
-        child: AnimatedContainer(
-          duration: NixDurations.short,
-          curve: NixCurves.bouncing,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? colorScheme.primary
-                : colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(
-                (isSelected || widget.isFirst) ? 100 : 5,
+      child: SingleMotionBuilder(
+        value: _isPressed ? 1.0 : 0.0,
+        motion: NixSprings.buttonPress,
+        builder: (context, pressT, child) {
+          return Transform.scale(
+            scale: lerpDouble(1.0, 0.96, pressT)!,
+            child: child,
+          );
+        },
+        child: SingleMotionBuilder(
+          value: isSelected ? 1.0 : 0.0,
+          motion: NixSprings.choiceChip,
+          builder: (context, selT, _) {
+            final double clampedT = selT.clamp(0.0, 1.0);
+            final double leftR = widget.isFirst
+                ? 100.0
+                : lerpDouble(5.0, 100.0, clampedT)!;
+            final double rightR = widget.isLast
+                ? 100.0
+                : lerpDouble(5.0, 100.0, clampedT)!;
+            final Color bg = Color.lerp(
+              colorScheme.surfaceContainerHigh,
+              colorScheme.primary,
+              clampedT,
+            )!;
+            final Color fg = Color.lerp(
+              colorScheme.onSurfaceVariant,
+              colorScheme.onPrimary,
+              clampedT,
+            )!;
+
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(leftR),
+                  bottomLeft: Radius.circular(leftR),
+                  topRight: Radius.circular(rightR),
+                  bottomRight: Radius.circular(rightR),
+                ),
               ),
-              bottomLeft: Radius.circular(
-                (isSelected || widget.isFirst) ? 100 : 5,
+              child: Center(
+                child: Text(
+                  widget.label,
+                  style: TextStyle(
+                    color: fg,
+                    fontWeight: clampedT >= 0.5
+                        ? FontWeight.bold
+                        : FontWeight.w500,
+                    fontSize: 13,
+                    letterSpacing: 0.5,
+                  ),
+                ),
               ),
-              topRight: Radius.circular(
-                (isSelected || widget.isLast) ? 100 : 5,
-              ),
-              bottomRight: Radius.circular(
-                (isSelected || widget.isLast) ? 100 : 5,
-              ),
-            ),
-          ),
-          child: Center(
-            child: AnimatedDefaultTextStyle(
-              duration: NixDurations.short,
-              curve: NixCurves.expressiveEmphasized,
-              style: TextStyle(
-                color: isSelected
-                    ? colorScheme.onPrimary
-                    : colorScheme.onSurfaceVariant,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                fontSize: 13,
-                letterSpacing: 0.5,
-              ),
-              child: Text(widget.label),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

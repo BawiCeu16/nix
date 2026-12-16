@@ -29,12 +29,12 @@ class ExpressiveMiniplayerShadow extends StatelessWidget {
     final double targetOpacity = isVisible ? shadowOpacity : 0.0;
     final surfaceColor = Theme.of(context).colorScheme.surface;
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: targetOpacity),
-      duration: NixDurations.short, // 250ms
-      curve: NixCurves.expressiveDecelerated,
+    return SingleMotionBuilder(
+      value: targetOpacity,
+      motion: NixSprings.effectsDefault,
       builder: (context, animOpacity, _) {
-        if (animOpacity <= 0.001) {
+        final double clampedOpacity = animOpacity.clamp(0.0, 1.0);
+        if (clampedOpacity <= 0.001) {
           return const SizedBox.shrink();
         }
 
@@ -44,7 +44,7 @@ class ExpressiveMiniplayerShadow extends StatelessWidget {
             final double sheetFade =
                 (1.0 - sheetAnimation.value).clamp(0.0, 1.0);
             final double effectiveAlpha =
-                (animOpacity * sheetFade).clamp(0.0, 1.0);
+                (clampedOpacity * sheetFade).clamp(0.0, 1.0);
 
             if (effectiveAlpha <= 0.001) {
               return const SizedBox.shrink();

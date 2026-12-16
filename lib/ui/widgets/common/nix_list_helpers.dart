@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nix_design/nix_design.dart';
+import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
+import 'package:nix_design/nix_design.dart' hide NixDialog;
 
 /// Groups items in a non-scrolling [NixListView] without redundant outer
 /// container insets so edges align with enclosing page padding.
@@ -7,16 +8,20 @@ class NixGroupedSection extends StatelessWidget {
   final List<Widget> children;
   final EdgeInsetsGeometry padding;
   final double gap;
+  final bool? enableAppearAnimation;
 
   const NixGroupedSection({
     super.key,
     required this.children,
     this.padding = EdgeInsets.zero,
     this.gap = NixListPhysics.itemGap,
+    this.enableAppearAnimation,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bool shouldAnimate =
+        enableAppearAnimation ?? !NixDialogScope.of(context);
     return NixListView(
       enableContainer: false,
       padding: padding,
@@ -24,6 +29,8 @@ class NixGroupedSection extends StatelessWidget {
       outerItemRadius: 16.0,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
+      enableAppearAnimation: shouldAnimate,
+      enableItemTransitions: shouldAnimate,
       children: children,
     );
   }
@@ -69,7 +76,9 @@ Widget buildNixCardItem(
       style: TextStyle(
         fontSize: 16,
         fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-        color: isActive ? colorScheme.onPrimaryContainer : colorScheme.onSurface,
+        color: isActive
+            ? colorScheme.onPrimaryContainer
+            : colorScheme.onSurface,
       ),
     ),
     subtitle: subtitle != null
@@ -181,4 +190,3 @@ class NixRadioOptionList<T> extends StatelessWidget {
     );
   }
 }
-

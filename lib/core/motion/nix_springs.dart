@@ -120,6 +120,55 @@ abstract final class NixSprings {
     snapToEnd: true,
   );
 
+  // --- Lyrics & Sheet Motion Tokens ---
+  /// Critically damped smooth spring for vertical NowPlaying sheet opening, closing, and snapping.
+  static final SpringMotion sheetSnap = SpringMotion(
+    SpringDescription.withDampingRatio(
+      ratio: 1.0,
+      stiffness: 215.0,
+      mass: 1.0,
+    ),
+    snapToEnd: true,
+  );
+
+  /// Smooth Cupertino spring for Hero <-> Thumbnail artwork glide & lyrics panel toggle.
+  static const CupertinoMotion lyricsPanel = CupertinoMotion(
+    duration: Duration(milliseconds: 420),
+    bounce: 0.05,
+  );
+
+  /// Expressive spring for Expanded album artwork play/pause scale bloom.
+  static const CupertinoMotion artworkPlayState = CupertinoMotion(
+    duration: Duration(milliseconds: 460),
+    bounce: 0.20,
+  );
+
+  /// Expressive spring for segmented choice chip pill transitions.
+  static const CupertinoMotion choiceChip = CupertinoMotion(
+    duration: Duration(milliseconds: 280),
+    bounce: 0.16,
+  );
+
+  /// Critically damped Cupertino smooth spring for staggered lyrics scrolling.
+  static const CupertinoMotion lyricsScroll = CupertinoMotion.smooth(
+    duration: Duration(milliseconds: 520),
+  );
+
+  /// Extended smooth spring for multi-verse lyrics seeks and recentering.
+  static const CupertinoMotion lyricsSeekScroll = CupertinoMotion.smooth(
+    duration: Duration(milliseconds: 660),
+  );
+
+  /// Subtle expressive spring for active lyric line emphasis and scale swell.
+  static const CupertinoMotion lyricsLineHighlight = CupertinoMotion(
+    duration: Duration(milliseconds: 380),
+    bounce: 0.14,
+  );
+
+  /// Critically damped effects spring for lyric opacity and color fades.
+  static const MaterialSpringMotion lyricsLineEffects =
+      MaterialSpringMotion.standardEffectsFast();
+
   // --- Factory Methods ---
   /// Creates a custom [SpringMotion] with specific mass, stiffness, and damping values.
   static SpringMotion custom({

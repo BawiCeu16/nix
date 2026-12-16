@@ -28,23 +28,17 @@ class MiniplayerPresenceTransition extends StatefulWidget {
 class _MiniplayerPresenceTransitionState
     extends State<MiniplayerPresenceTransition>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _fadeController;
-  late final Animation<double> _fadeAnimation;
+  late final BoundedSingleMotionController _fadeController;
   Widget? _lastActiveChild;
 
   @override
   void initState() {
     super.initState();
-    _fadeController = AnimationController(
+    _fadeController = BoundedSingleMotionController(
       vsync: this,
-      duration: NixDurations.medium,
-      reverseDuration: NixDurations.short,
-      value: widget.hasTrack ? 1.0 : 0.0,
-    );
-    _fadeAnimation = CurvedAnimation(
-      parent: _fadeController,
-      curve: NixCurves.expressiveDecelerated,
-      reverseCurve: NixCurves.expressiveAccelerated,
+      motion: NixSprings.effectsDefault,
+      initialValue: widget.hasTrack ? 1.0 : 0.0,
+      velocityTracking: const VelocityTracking.off(),
     );
     if (widget.hasTrack) {
       _lastActiveChild = widget.child;
@@ -58,11 +52,9 @@ class _MiniplayerPresenceTransitionState
       _lastActiveChild = widget.child;
     }
     if (widget.hasTrack != oldWidget.hasTrack) {
-      if (widget.hasTrack) {
-        _fadeController.forward();
-      } else {
-        _fadeController.reverse();
-      }
+      _fadeController.motion =
+          widget.hasTrack ? NixSprings.spatialDefault : NixSprings.effectsDefault;
+      _fadeController.animateTo(widget.hasTrack ? 1.0 : 0.0);
     }
   }
 
@@ -79,9 +71,9 @@ class _MiniplayerPresenceTransitionState
     }
 
     return AnimatedBuilder(
-      animation: _fadeAnimation,
+      animation: _fadeController,
       builder: (context, _) {
-        final double opacity = _fadeAnimation.value;
+        final double opacity = _fadeController.value.clamp(0.0, 1.0);
         if (opacity <= 0.001 && !widget.hasTrack) {
           _lastActiveChild = null;
           return const SizedBox.shrink();

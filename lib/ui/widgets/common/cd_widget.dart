@@ -45,18 +45,23 @@ class NixCustomizableCDWidget extends StatelessWidget {
           children: [
             // CD Disc Layer: omit hidden disc clip/shaders entirely when jewel case is closed
             if (state != CDCoverState.closed)
-              AnimatedSlide(
-                duration: NixDurations.slow,
-                curve: NixCurves.expressiveEmphasized,
-                offset: state == CDCoverState.halfOpen
-                    ? (splitWhenHalfOpen
-                          ? const Offset(0.28, 0)
-                          : const Offset(0.55, 0))
-                    : Offset.zero,
-                child: AnimatedScale(
-                  duration: NixDurations.slow,
-                  curve: NixCurves.expressiveEmphasized,
-                  scale: state == CDCoverState.fullDisc ? 1.0 : 0.94,
+              SingleMotionBuilder(
+                value: state == CDCoverState.halfOpen
+                    ? (splitWhenHalfOpen ? 0.28 : 0.55)
+                    : 0.0,
+                motion: NixSprings.artworkMorph,
+                builder: (context, slideFraction, child) {
+                  return FractionalTranslation(
+                    translation: Offset(slideFraction, 0),
+                    child: child,
+                  );
+                },
+                child: SingleMotionBuilder(
+                  value: state == CDCoverState.fullDisc ? 1.0 : 0.94,
+                  motion: NixSprings.artworkMorph,
+                  builder: (context, discScale, child) {
+                    return Transform.scale(scale: discScale, child: child);
+                  },
                   child: Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
@@ -87,20 +92,32 @@ class NixCustomizableCDWidget extends StatelessWidget {
               ),
 
             // Cover Layer (Jewel Case)
-            AnimatedSlide(
-              duration: NixDurations.slow,
-              curve: NixCurves.expressiveEmphasized,
-              offset: (splitWhenHalfOpen && state == CDCoverState.halfOpen)
-                  ? const Offset(-0.28, 0)
-                  : Offset.zero,
-              child: AnimatedOpacity(
-                duration: NixDurations.long,
-                curve: NixCurves.expressiveEmphasized,
-                opacity: state == CDCoverState.fullDisc ? 0.0 : 1.0,
-                child: AnimatedScale(
-                  duration: NixDurations.long,
-                  curve: NixCurves.expressiveEmphasized,
-                  scale: state == CDCoverState.fullDisc ? 0.8 : 1.0,
+            SingleMotionBuilder(
+              value: (splitWhenHalfOpen && state == CDCoverState.halfOpen)
+                  ? -0.28
+                  : 0.0,
+              motion: NixSprings.artworkMorph,
+              builder: (context, coverSlide, child) {
+                return FractionalTranslation(
+                  translation: Offset(coverSlide, 0),
+                  child: child,
+                );
+              },
+              child: SingleMotionBuilder(
+                value: state == CDCoverState.fullDisc ? 0.0 : 1.0,
+                motion: NixSprings.effectsDefault,
+                builder: (context, coverOpacity, child) {
+                  return Opacity(
+                    opacity: coverOpacity.clamp(0.0, 1.0),
+                    child: child,
+                  );
+                },
+                child: SingleMotionBuilder(
+                  value: state == CDCoverState.fullDisc ? 0.8 : 1.0,
+                  motion: NixSprings.artworkMorph,
+                  builder: (context, coverScale, child) {
+                    return Transform.scale(scale: coverScale, child: child);
+                  },
                   child: RepaintBoundary(
                     child: IgnorePointer(
                       ignoring: state == CDCoverState.fullDisc,
@@ -407,11 +424,7 @@ class _SpinningDiscWrapperState extends State<_SpinningDiscWrapper>
     if (c != null && c.value > 0.0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          c.animateBack(
-            0.0,
-            duration: const Duration(milliseconds: 700),
-            curve: Curves.easeOutQuad,
-          );
+          c.animateWithMotion(NixSprings.smooth, target: 0.0);
         }
       });
     }

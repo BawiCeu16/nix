@@ -630,32 +630,58 @@ class _QueueViewState extends State<QueueView> {
                                           >(
                                             valueListenable: _scrollButtonState,
                                             builder: (context, btnState, _) {
-                                              return AnimatedSize(
-                                                duration: NixDurations.short,
-                                                curve: NixCurves.bouncing,
-                                                child: btnState.show
-                                                    ? Padding(
-                                                        padding:
-                                                            const EdgeInsets.only(
-                                                              left: 8.0,
+                                              return SingleMotionBuilder(
+                                                value: btnState.show ? 1.0 : 0.0,
+                                                motion:
+                                                    NixSprings.lyricsLineHighlight,
+                                                builder: (
+                                                  context,
+                                                  revealT,
+                                                  _,
+                                                ) {
+                                                  final double clampedT =
+                                                      revealT.clamp(0.0, 1.0);
+                                                  if (clampedT <= 0.01 &&
+                                                      !btnState.show) {
+                                                    return const SizedBox
+                                                        .shrink();
+                                                  }
+                                                  return ClipRect(
+                                                    child: Align(
+                                                      widthFactor: clampedT,
+                                                      child: Opacity(
+                                                        opacity: clampedT,
+                                                        child: Transform.scale(
+                                                          scale:
+                                                              0.7 +
+                                                              0.3 * revealT,
+                                                          child: Padding(
+                                                            padding:
+                                                                const EdgeInsets.only(
+                                                                  left: 8.0,
+                                                                ),
+                                                            child: IconButton(
+                                                              alignment:
+                                                                  Alignment
+                                                                      .center,
+                                                              onPressed:
+                                                                  _scrollToCurrentTrack,
+                                                              icon: Icon(
+                                                                btnState.above
+                                                                    ? FlutterRemix
+                                                                          .arrow_up_line
+                                                                    : FlutterRemix
+                                                                          .arrow_down_line,
+                                                              ),
+                                                              tooltip:
+                                                                  'Scroll to playing',
                                                             ),
-                                                        child: IconButton(
-                                                          alignment:
-                                                              Alignment.center,
-                                                          onPressed:
-                                                              _scrollToCurrentTrack,
-                                                          icon: Icon(
-                                                            btnState.above
-                                                                ? FlutterRemix
-                                                                      .arrow_up_line
-                                                                : FlutterRemix
-                                                                      .arrow_down_line,
                                                           ),
-                                                          tooltip:
-                                                              'Scroll to playing',
                                                         ),
-                                                      )
-                                                    : const SizedBox.shrink(),
+                                                      ),
+                                                    ),
+                                                  );
+                                                },
                                               );
                                             },
                                           ),

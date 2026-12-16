@@ -8,12 +8,14 @@ import 'package:just_audio/just_audio.dart';
 import 'package:nix/providers/current_music_provider.dart';
 import 'package:nix_design/nix_design.dart';
 import 'package:nix/core/math_utils.dart';
+import 'package:nix/ui/miniplayer/controllers/now_playing_controller.dart';
 import 'package:nix/ui/miniplayer/models/animation_data.dart';
 import 'package:nix/ui/miniplayer/widgets/bouncing_skip_button.dart';
 
 class PlayerControls extends StatelessWidget {
   final double maxOffset;
   final double topInset;
+  final double bottomInset;
   final bool bounceUp;
   final bool bounceDown;
   final Color onSecondary;
@@ -34,6 +36,7 @@ class PlayerControls extends StatelessWidget {
     super.key,
     required this.maxOffset,
     required this.topInset,
+    this.bottomInset = 0.0,
     required this.bounceUp,
     required this.bounceDown,
     required this.onSecondary,
@@ -65,18 +68,16 @@ class PlayerControls extends StatelessWidget {
           ((targetFabSize - 56.0) / 24.0).clamp(0.0, 1.0);
       final double fabProgress =
           data.progress > 1.0 ? data.reverseClampedProgress : morphT;
-      final double effectiveTargetFab =
-          targetFabSize - (8.0 * lyricsAnim.value * expandedIconScale);
       final double fabSize = rangeProgress(
         a: 60.0,
-        b: effectiveTargetFab,
+        b: targetFabSize,
         c: fabProgress,
       );
       final double playIconSize = rangeProgress(
         a: 32.0,
         b: rangeProgress(
           a: 32.0,
-          b: 46.0 - (5.0 * lyricsAnim.value),
+          b: 46.0,
           c: expandedIconScale,
         ),
         c: fabProgress,
@@ -117,7 +118,7 @@ class PlayerControls extends StatelessWidget {
           final double targetWidth =
               expandedLandscapeWidth ??
               (constraints.hasBoundedWidth ? constraints.maxWidth : 360.0);
-          final double sliderInnerWidth = math.max(0.0, targetWidth - 32.0);
+          final double sliderInnerWidth = math.max(0.0, targetWidth - 20.0);
           final double boundedHeight = constraints.hasBoundedHeight
               ? constraints.maxHeight
               : 120.0;
@@ -132,7 +133,7 @@ class PlayerControls extends StatelessWidget {
                   Opacity(
                     opacity: revealT,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 10.0),
                       child: _PlayerSlider(
                         currentMusic: currentMusic,
                         duration: duration,
@@ -196,7 +197,7 @@ class PlayerControls extends StatelessWidget {
                         minHeight: sliderSlotHeight,
                         maxHeight: sliderSlotHeight,
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          padding: const EdgeInsets.symmetric(horizontal: 10.0),
                           child: SizedBox(
                             height: sliderSlotHeight,
                             child: FittedBox(
@@ -281,6 +282,24 @@ class PlayerControls extends StatelessWidget {
     return AnimatedBuilder(
       animation: lyricsAnim,
       builder: (context, child) {
+        final double lyricsT = lyricsAnim.value;
+        final portraitLyrics = NowPlayingPhysics.portraitLyricsOffsets(
+          maxOffset: maxOffset,
+          bottomInset: bottomInset,
+        );
+        final double lyricsControlsDelta =
+            (maxOffset / 7.5) - portraitLyrics.controlsBottom;
+        final double lyricsSliderDelta =
+            (maxOffset / 4.3) - portraitLyrics.sliderBottom;
+        final double expandedFabSize = 80.0 - (10.0 * lyricsT);
+        final double fabSize = rangeProgress(
+          a: 60.0,
+          b: expandedFabSize,
+          c: data.reverseProgress,
+        );
+        // Subtle 4px inward nudge per skip button toward center when lyrics toggle open.
+        final double expandedSkipHPad = 64.0 + (4.0 * lyricsT);
+
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -298,7 +317,9 @@ class PlayerControls extends StatelessWidget {
                                     ? data.queueProgress
                                     : (1 - data.bounceProgress)
                               : 0.0)) +
-                      (90.0 * lyricsAnim.value * data.bounceClampedProgress),
+                      (lyricsControlsDelta *
+                          lyricsT *
+                          data.bounceClampedProgress),
                 ),
                 child: Padding(
                   padding: EdgeInsets.all(12.0 * data.inverseClampedProgress),
@@ -314,7 +335,7 @@ class PlayerControls extends StatelessWidget {
                             child: Padding(
                               padding: EdgeInsets.symmetric(
                                 horizontal:
-                                    84.0 *
+                                    expandedSkipHPad *
                                     (2 *
                                             (!bounceDown
                                                 ? data.inverseClampedProgress
@@ -354,37 +375,24 @@ class PlayerControls extends StatelessWidget {
                                 EdgeInsets.only(
                                   right: !bounceDown
                                       ? !bounceUp
-                                            ? screenSize.width *
-                                                      data.reverseClampedProgress /
-                                                      2 -
-                                                  80 *
-                                                      data.reverseClampedProgress /
-                                                      2 +
+                                            ? (screenSize.width -
+                                                          expandedFabSize) *
+                                                      data.reverseClampedProgress *
+                                                      0.5 +
                                                   (data.queueProgress * 24.0)
-                                            : screenSize.width *
-                                                      data.clampedProgress /
-                                                      2 -
-                                                  80 * data.clampedProgress / 2
-                                      : screenSize.width *
-                                                data.bounceClampedProgress /
-                                                2 -
-                                            80 *
-                                                data.bounceClampedProgress /
-                                                2 +
+                                            : (screenSize.width -
+                                                      expandedFabSize) *
+                                                  data.clampedProgress *
+                                                  0.5
+                                      : (screenSize.width - expandedFabSize) *
+                                                data.bounceClampedProgress *
+                                                0.5 +
                                             (data.queueProgress * 24.0),
                                 ),
                               ),
                           child: SizedBox(
-                            height: rangeProgress(
-                              a: 60.0,
-                              b: 80.0 - (10.0 * lyricsAnim.value),
-                              c: data.reverseProgress,
-                            ),
-                            width: rangeProgress(
-                              a: 60.0,
-                              b: 80.0 - (10.0 * lyricsAnim.value),
-                              c: data.reverseProgress,
-                            ),
+                            height: fabSize,
+                            width: fabSize,
                             child: FloatingActionButton(
                               onPressed: onTogglePlay,
                               elevation: 0,
@@ -403,7 +411,7 @@ class PlayerControls extends StatelessWidget {
                                 icon: AnimatedIcons.play_pause,
                                 size: rangeProgress(
                                   a: 32.0,
-                                  b: 46.0 - (5.0 * lyricsAnim.value),
+                                  b: 46.0 - (5.0 * lyricsT),
                                   c: data.reverseProgress,
                                 ),
                               ),
@@ -425,10 +433,12 @@ class PlayerControls extends StatelessWidget {
                     0,
                     data.bottomOffset +
                         (-maxOffset / 4.3 * data.progress) +
-                        (105.0 * lyricsAnim.value * data.bounceClampedProgress),
+                        (lyricsSliderDelta *
+                            lyricsT *
+                            data.bounceClampedProgress),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 25),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Align(
                       alignment: Alignment.bottomLeft,
                       child: _PlayerSlider(

@@ -26,10 +26,9 @@ class NixSlider extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: value, end: value),
-      duration: NixDurations.fast,
-      curve: NixCurves.expressiveDecelerated,
+    return SingleMotionBuilder(
+      value: value,
+      motion: NixSprings.smooth,
       builder: (context, animatedValue, child) {
         return SliderTheme(
           data: SliderTheme.of(context).copyWith(

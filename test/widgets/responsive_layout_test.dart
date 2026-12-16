@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:m3e_buttons/m3e_buttons.dart' show M3EToggleButtonGroup;
+import 'package:nix/models/music/track.dart';
+import 'package:nix/providers/lyrics_provider.dart';
 import 'package:nix/ui/miniplayer/now_playing.dart';
+import 'package:nix/ui/miniplayer/widgets/lyrics_section.dart';
 import 'package:nix/ui/miniplayer/widgets/player_controls.dart';
 import 'package:nix/ui/miniplayer/widgets/queue_view.dart';
 import 'package:nix/ui/miniplayer/widgets/track_image.dart';
@@ -15,12 +19,57 @@ import 'package:nix/ui/screens/navigation_screen.dart';
 import 'package:nix/ui/screens/settings/about_page.dart';
 import 'package:nix/ui/screens/settings/settings_page.dart';
 import 'package:nix/ui/screens/stats_page.dart';
+import 'package:nix/ui/widgets/common/nix_artwork.dart';
 import 'package:nix/ui/widgets/common/nix_page_header.dart';
 import 'package:nix/ui/widgets/common/nix_section_header.dart';
 import 'package:nix/ui/widgets/tiles/m3e_track_tile.dart';
-import 'package:nix_design/nix_design.dart' show NixListItem;
+import 'package:nix_design/nix_design.dart' show NixListItem, NixWaveSlider;
 
 import '../e2e/e2e_test_harness.dart';
+
+class _QueueNavTestCurrentMusicProvider extends TestCurrentMusicProvider {
+  @override
+  bool get hasNextTrack {
+    final playlist = currentPlaylist;
+    final track = currentTrack;
+    if (playlist == null || track == null) return false;
+    final idx = playlist.tracks.indexWhere((t) => t.id == track.id);
+    return idx != -1 && idx < playlist.tracks.length - 1;
+  }
+
+  @override
+  bool get hasPreviousTrack {
+    final playlist = currentPlaylist;
+    final track = currentTrack;
+    if (playlist == null || track == null) return false;
+    final idx = playlist.tracks.indexWhere((t) => t.id == track.id);
+    return idx > 0;
+  }
+
+  @override
+  Track? get nextTrack {
+    final playlist = currentPlaylist;
+    final track = currentTrack;
+    if (playlist == null || track == null) return null;
+    final idx = playlist.tracks.indexWhere((t) => t.id == track.id);
+    if (idx != -1 && idx < playlist.tracks.length - 1) {
+      return playlist.tracks[idx + 1];
+    }
+    return null;
+  }
+
+  @override
+  Track? get previousTrack {
+    final playlist = currentPlaylist;
+    final track = currentTrack;
+    if (playlist == null || track == null) return null;
+    final idx = playlist.tracks.indexWhere((t) => t.id == track.id);
+    if (idx > 0) {
+      return playlist.tracks[idx - 1];
+    }
+    return null;
+  }
+}
 
 void main() {
   late E2ETestContext ctx;
@@ -299,10 +348,7 @@ void main() {
         final expandedInfoRect = tester.getRect(find.byType(TrackInfo));
         expect(expandedInfoRect.center.dx, closeTo(844.0 * 0.75, 2.0));
         expect(midInfoRect.center.dy, lessThan(collapsedInfoRect.center.dy));
-        expect(
-          midInfoRect.center.dy,
-          greaterThan(expandedInfoRect.center.dy),
-        );
+        expect(midInfoRect.center.dy, greaterThan(expandedInfoRect.center.dy));
         final ctrlRect = tester.getRect(find.byType(PlayerControls));
         expect(ctrlRect.center.dx, closeTo(844.0 * 0.75, 2.0));
         expect(midCtrlRect.width, lessThan(ctrlRect.width - 40.0));
@@ -561,11 +607,400 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final settingsTileRect = tester.getRect(
-          find.byType(NixListItem).last,
-        );
+        final settingsTileRect = tester.getRect(find.byType(NixListItem).last);
         expect(settingsTileRect.left, closeTo(railRect.right + 16.0, 0.5));
         expect(settingsTileRect.right, closeTo(844.0 - 48.0 - 16.0, 0.5));
+        tester.expectNoOverflow();
+      },
+    );
+
+    testWidgets(
+      'Expanded NowPlaying toggles LyricsSection in Portrait and Landscape without overflow',
+      (tester) async {
+        final swipeMusic = _QueueNavTestCurrentMusicProvider()
+          ..updateSettings(ctx.settingsProvider);
+        swipeMusic.setTrackForTest(
+          ctx.musicProvider.tracks[1],
+          playlist: ctx.musicProvider.playlists.first,
+          playing: true,
+        );
+        final swipeLyrics = LyricsProvider()
+          ..update(ctx.settingsProvider, swipeMusic);
+        final swipeCtx = E2ETestContext(
+          tempDir: ctx.tempDir,
+          settingsProvider: ctx.settingsProvider,
+          currentMusicProvider: swipeMusic,
+          musicProvider: ctx.musicProvider,
+          userProvider: ctx.userProvider,
+          sleepTimerProvider: ctx.sleepTimerProvider,
+          artworkProvider: ctx.artworkProvider,
+          lyricsProvider: swipeLyrics,
+          willPopProvider: ctx.willPopProvider,
+        );
+
+        final anim = AnimationController(
+          vsync: const TestVSync(),
+          value: 1.0,
+          lowerBound: 0.0,
+          upperBound: 2.0,
+        );
+        addTearDown(anim.dispose);
+
+        // Portrait
+        tester.setPortrait(const Size(390, 844));
+        await tester.pumpWidget(
+          wrapWithE2EProviders(
+            Scaffold(body: NowPlaying(animation: anim, bottomInset: 0.0)),
+            swipeCtx,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.notes_outlined), findsOneWidget);
+        expect(find.text('Find Manually'), findsNothing);
+        final prevBefore = tester.getRect(
+          find.byIcon(FlutterRemix.skip_back_fill),
+        );
+        final nextBefore = tester.getRect(
+          find.byIcon(FlutterRemix.skip_forward_fill),
+        );
+
+        await tester.tap(find.byIcon(Icons.notes_outlined));
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.notes_rounded), findsOneWidget);
+        expect(find.byType(LyricsSection), findsOneWidget);
+        expect(find.text('Find Manually'), findsOneWidget);
+
+        // Portrait lyrics toggle nudges Skip buttons slightly (~4px) closer to Play/Pause while centered
+        final prevAfter = tester.getRect(
+          find.byIcon(FlutterRemix.skip_back_fill),
+        );
+        final nextAfter = tester.getRect(
+          find.byIcon(FlutterRemix.skip_forward_fill),
+        );
+        final fabPortraitAfter = tester.getRect(
+          find.byType(FloatingActionButton),
+        );
+        expect(prevAfter.center.dx, closeTo(prevBefore.center.dx + 4.0, 0.5));
+        expect(nextAfter.center.dx, closeTo(nextBefore.center.dx - 4.0, 0.5));
+        expect(fabPortraitAfter.center.dx, closeTo(195.0, 1.0));
+        expect(prevAfter.right, lessThan(fabPortraitAfter.left));
+        expect(nextAfter.left, greaterThan(fabPortraitAfter.right));
+
+        // Portrait lyrics bottom rows stay aligned with balanced compact spacing prioritizing lyrics
+        final portraitArtRect = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(TrackImage),
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        );
+        final portraitLyricsBtnRect = tester.getRect(
+          find.byIcon(Icons.notes_rounded),
+        );
+        final portraitSliderRect = tester.getRect(find.byType(NixWaveSlider));
+        expect(
+          (portraitArtRect.center.dy - portraitLyricsBtnRect.center.dy).abs(),
+          lessThan(4.0),
+        );
+        final artToSliderGap = portraitSliderRect.top - portraitArtRect.bottom;
+        final sliderToControlsGap =
+            fabPortraitAfter.top - portraitSliderRect.bottom;
+        expect(artToSliderGap, inInclusiveRange(6.0, 12.0));
+        expect(sliderToControlsGap, inInclusiveRange(7.0, 14.0));
+        expect(
+          tester.getRect(find.byType(LyricsSection)).bottom,
+          lessThanOrEqualTo(portraitArtRect.top),
+        );
+        tester.expectNoOverflow();
+
+        await tester.tap(find.byIcon(Icons.notes_rounded));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.notes_outlined), findsOneWidget);
+        expect(find.text('Find Manually'), findsNothing);
+        expect(
+          tester.getRect(find.byIcon(FlutterRemix.skip_back_fill)).center.dx,
+          closeTo(prevBefore.center.dx, 0.5),
+        );
+        expect(
+          tester.getRect(find.byIcon(FlutterRemix.skip_forward_fill)).center.dx,
+          closeTo(nextBefore.center.dx, 0.5),
+        );
+
+        // Landscape (Lyrics renders on left half column, controls stay fixed, synced lyric centered)
+        tester.setLandscape(const Size(844, 390));
+        final track = swipeMusic.currentTrack!;
+        final syncedLrc = List.generate(
+          20,
+          (i) => '[00:${(i * 5).toString().padLeft(2, '0')}.00] Lyric Line $i',
+        ).join('\n');
+        await tester.runAsync(() async {
+          swipeLyrics.selectManualLyrics({
+            'syncedLyrics': syncedLrc,
+          }, swipeLyrics.getCacheKey(track.title, track.artist));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+
+        await tester.pumpWidget(
+          wrapWithE2EProviders(
+            Scaffold(body: NowPlaying(animation: anim, bottomInset: 0.0)),
+            swipeCtx,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final controlsBefore = tester.getRect(find.byType(PlayerControls));
+        final fabBefore = tester.getRect(find.byType(FloatingActionButton));
+
+        // Landscape title size is reduced (<= 20.5), toggle group is centered, queue button is bottom right, and pause keeps artwork full scale
+        final landscapeTitleWidget = tester.widget<Text>(
+          find.text(track.title).first,
+        );
+        expect(landscapeTitleWidget.style?.fontSize, lessThanOrEqualTo(20.5));
+        final toggleGroupRect = tester.getRect(
+          find.byType(M3EToggleButtonGroup),
+        );
+        final queueBtnRect = tester.getRect(
+          find.byIcon(FlutterRemix.play_list_line),
+        );
+        expect(toggleGroupRect.center.dx, closeTo(fabBefore.center.dx, 2.0));
+        expect(queueBtnRect.right, greaterThan(805.0));
+        expect(queueBtnRect.top, greaterThan(330.0));
+        expect(queueBtnRect.left, greaterThan(toggleGroupRect.right + 16.0));
+
+        final artBeforePause = tester.getRect(find.byType(NixArtwork).first);
+        swipeMusic.setTrackForTest(
+          track,
+          playlist: ctx.musicProvider.playlists.first,
+          playing: false,
+        );
+        await tester.pumpAndSettle();
+        final artWhilePaused = tester.getRect(find.byType(NixArtwork).first);
+        expect(artWhilePaused.width, closeTo(artBeforePause.width, 0.5));
+        swipeMusic.setTrackForTest(
+          track,
+          playlist: ctx.musicProvider.playlists.first,
+          playing: true,
+        );
+        await tester.pumpAndSettle();
+
+        // Landscape Lyrics OFF: swiping horizontally cross-fades artwork in place without horizontal translation
+        final lyricsOffInfoRect = tester.getRect(find.byType(TrackInfo));
+        final offSwipeGesture = await tester.startGesture(
+          lyricsOffInfoRect.center,
+        );
+        await offSwipeGesture.moveBy(const Offset(-25.0, 0.0));
+        await tester.pump();
+        await offSwipeGesture.moveBy(const Offset(-140.0, 0.0));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final offSwipeArtWidgets = tester
+            .widgetList<NixArtwork>(
+              find.descendant(
+                of: find.byType(TrackImage).first,
+                matching: find.byType(NixArtwork),
+              ),
+            )
+            .toList();
+        expect(offSwipeArtWidgets.length, 2);
+        final offSwipeArtRect0 = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(TrackImage).first,
+                matching: find.byType(NixArtwork),
+              )
+              .at(0),
+        );
+        final offSwipeArtRect1 = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(TrackImage).first,
+                matching: find.byType(NixArtwork),
+              )
+              .at(1),
+        );
+        expect(offSwipeArtRect0.left, closeTo(artBeforePause.left, 0.5));
+        expect(offSwipeArtRect1.left, closeTo(artBeforePause.left, 0.5));
+        final artOpacities = tester
+            .widgetList<Opacity>(
+              find.descendant(
+                of: find.byType(TrackImage).first,
+                matching: find.byType(Opacity),
+              ),
+            )
+            .map((w) => w.opacity)
+            .where((op) => op > 0.01 && op < 0.99)
+            .toList();
+        expect(artOpacities.length, greaterThanOrEqualTo(2));
+
+        await offSwipeGesture.cancel();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.notes_outlined));
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.notes_rounded), findsOneWidget);
+        final controlsDuring = tester.getRect(find.byType(PlayerControls));
+        final fabDuring = tester.getRect(find.byType(FloatingActionButton));
+        expect(controlsDuring, equals(controlsBefore));
+        expect(fabDuring, equals(fabBefore));
+
+        final lyricsRect = tester.getRect(find.byType(LyricsSection));
+        expect(lyricsRect.right, lessThanOrEqualTo(422.5));
+        final activeLineFinder = find.text('Lyric Line 0');
+        expect(activeLineFinder, findsOneWidget);
+        final activeLineRect = tester.getRect(activeLineFinder);
+        expect(activeLineRect.center.dx, closeTo(lyricsRect.center.dx, 1.5));
+        expect(activeLineRect.center.dy, closeTo(lyricsRect.center.dy, 12.0));
+
+        final lyricsArtRect = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(TrackImage).first,
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        );
+        final lyricsInfoRect = tester.getRect(find.byType(TrackInfo));
+        expect(lyricsArtRect.left, greaterThanOrEqualTo(422.0));
+        expect(lyricsArtRect.width, lessThan(80.0));
+        expect(
+          lyricsArtRect.right,
+          lessThanOrEqualTo(lyricsInfoRect.left + 12.0),
+        );
+        expect(lyricsArtRect.center.dy, closeTo(lyricsInfoRect.center.dy, 2.0));
+        tester.expectNoOverflow();
+
+        // Grouped swipe in Landscape Lyrics ON: artwork + title move together with dual fade; Lyrics IconButton stays stationary outside mask
+        final lyricsIconFinder = find.byIcon(Icons.notes_rounded);
+        final lyricsIconBefore = tester.getRect(lyricsIconFinder);
+        final restingLyricsMask = tester.widget<SwipeFadeMask>(
+          find.descendant(
+            of: find.byType(NowPlaying),
+            matching: find.byType(SwipeFadeMask),
+          ),
+        );
+        expect(restingLyricsMask.enabled, isFalse);
+
+        // Swipe left (next track)
+        final nextGesture = await tester.startGesture(lyricsInfoRect.center);
+        await nextGesture.moveBy(const Offset(-25.0, 0.0));
+        await tester.pump();
+        await nextGesture.moveBy(const Offset(-60.0, 0.0));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final activeLyricsMask = tester.widget<SwipeFadeMask>(
+          find.descendant(
+            of: find.byType(NowPlaying),
+            matching: find.byType(SwipeFadeMask),
+          ),
+        );
+        expect(activeLyricsMask.enabled, isTrue);
+        expect(activeLyricsMask.fadeProgress, greaterThan(0.0));
+        expect(activeLyricsMask.leftFadeWidth, isNotNull);
+        expect(activeLyricsMask.rightFadeWidth, isNotNull);
+        expect(activeLyricsMask.leftFadeWidth!, greaterThanOrEqualTo(14.0));
+        expect(activeLyricsMask.rightFadeWidth!, greaterThanOrEqualTo(14.0));
+
+        final maskRect = tester.getRect(
+          find.descendant(
+            of: find.byType(NowPlaying),
+            matching: find.byType(SwipeFadeMask),
+          ),
+        );
+        expect(maskRect.right, lessThanOrEqualTo(lyricsIconBefore.left + 0.5));
+
+        final swipingArtRect = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(TrackImage).first,
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        );
+        final swipingInfoRect = tester.getRect(find.byType(TrackInfo));
+        final artDeltaX = swipingArtRect.left - lyricsArtRect.left;
+        final infoDeltaX = swipingInfoRect.left - lyricsInfoRect.left;
+        expect(artDeltaX, lessThan(-10.0));
+        expect(infoDeltaX, closeTo(artDeltaX, 1.0));
+        expect(tester.getRect(lyricsIconFinder), equals(lyricsIconBefore));
+        expect(
+          find.descendant(
+            of: find.byType(SwipeFadeMask),
+            matching: find.text(ctx.musicProvider.tracks[2].title),
+          ),
+          findsOneWidget,
+        );
+
+        await nextGesture.cancel();
+        await tester.pumpAndSettle();
+
+        // Swipe right (previous track)
+        final prevGesture = await tester.startGesture(lyricsInfoRect.center);
+        await prevGesture.moveBy(const Offset(25.0, 0.0));
+        await tester.pump();
+        await prevGesture.moveBy(const Offset(60.0, 0.0));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final prevSwipingArtRect = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(TrackImage).first,
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        );
+        final prevSwipingInfoRect = tester.getRect(find.byType(TrackInfo));
+        final prevArtDeltaX = prevSwipingArtRect.left - lyricsArtRect.left;
+        final prevInfoDeltaX = prevSwipingInfoRect.left - lyricsInfoRect.left;
+        expect(prevArtDeltaX, greaterThan(10.0));
+        expect(prevInfoDeltaX, closeTo(prevArtDeltaX, 1.0));
+        expect(tester.getRect(lyricsIconFinder), equals(lyricsIconBefore));
+        expect(
+          find.descendant(
+            of: find.byType(SwipeFadeMask),
+            matching: find.text(ctx.musicProvider.tracks[0].title),
+          ),
+          findsOneWidget,
+        );
+
+        await prevGesture.cancel();
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<SwipeFadeMask>(
+                find.descendant(
+                  of: find.byType(NowPlaying),
+                  matching: find.byType(SwipeFadeMask),
+                ),
+              )
+              .enabled,
+          isFalse,
+        );
+
+        await tester.tap(lyricsIconFinder);
+        await tester.pumpAndSettle();
+        final restoredArtRect = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(TrackImage).first,
+                matching: find.byType(SizedBox),
+              )
+              .first,
+        );
+        expect(restoredArtRect.center.dx, closeTo(844.0 * 0.25, 2.0));
+        expect(find.byType(LyricsSection), findsOneWidget);
+        expect(find.text('Lyric Line 0'), findsNothing);
+        expect(
+          tester.getRect(find.byType(PlayerControls)),
+          equals(controlsBefore),
+        );
+        expect(
+          tester.getRect(find.byType(FloatingActionButton)),
+          equals(fabBefore),
+        );
         tester.expectNoOverflow();
       },
     );

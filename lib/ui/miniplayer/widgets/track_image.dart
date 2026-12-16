@@ -13,6 +13,7 @@ import 'package:nix/ui/widgets/common/nix_artwork.dart';
 import 'package:nix/ui/widgets/common/nix_up_next_indicator.dart';
 import 'package:nix/core/format.dart';
 import 'package:nix/core/math_utils.dart';
+import 'package:nix/ui/miniplayer/controllers/now_playing_controller.dart';
 import 'package:nix/ui/miniplayer/models/animation_data.dart';
 
 class TrackImage extends StatefulWidget {
@@ -22,6 +23,7 @@ class TrackImage extends StatefulWidget {
   final bool bounceUp;
   final double maxOffset;
   final double topInset;
+  final double bottomInset;
   final bool bounceDown;
   final Size screenSize;
   final PlayerAnimationData data;
@@ -29,6 +31,7 @@ class TrackImage extends StatefulWidget {
   final bool isLandscape;
   final double landscapeProgress;
   final double? explicitLandscapeSize;
+  final bool disableHorizontalSwipe;
 
   const TrackImage({
     super.key,
@@ -38,6 +41,7 @@ class TrackImage extends StatefulWidget {
     required this.bounceUp,
     required this.maxOffset,
     required this.topInset,
+    this.bottomInset = 0.0,
     required this.bounceDown,
     required this.screenSize,
     required this.data,
@@ -45,7 +49,45 @@ class TrackImage extends StatefulWidget {
     this.isLandscape = false,
     this.landscapeProgress = 1.0,
     this.explicitLandscapeSize,
+    this.disableHorizontalSwipe = false,
   });
+
+  /// Builds a standalone artwork tile (or music icon fallback) at [radius].
+  static Widget buildArtworkTile(
+    BuildContext context,
+    Track? song,
+    BorderRadius radius, {
+    double fallbackIconSize = 40.0,
+  }) {
+    return song != null
+        ? RepaintBoundary(
+            child: NixArtwork(
+              id: song.id,
+              type: ArtworkType.AUDIO,
+              borderRadius: radius,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+            ),
+          )
+        : RepaintBoundary(
+            child: Container(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: radius,
+              ),
+              child: Center(
+                child: Icon(
+                  FlutterRemix.music_2_fill,
+                  size: fallbackIconSize,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onPrimaryContainer.withValues(alpha: .5),
+                ),
+              ),
+            ),
+          );
+  }
 
   @override
   State<TrackImage> createState() => _TrackImageState();
@@ -59,35 +101,7 @@ class _TrackImageState extends State<TrackImage> {
     Track? song,
     BorderRadius radius,
   ) {
-    if (song != null) {
-      return RepaintBoundary(
-        child: NixArtwork(
-          id: song.id,
-          type: ArtworkType.AUDIO,
-          borderRadius: radius,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-        ),
-      );
-    }
-    return RepaintBoundary(
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer,
-          borderRadius: radius,
-        ),
-        child: Center(
-          child: Icon(
-            FlutterRemix.music_2_fill,
-            size: 40,
-            color: Theme.of(
-              context,
-            ).colorScheme.onPrimaryContainer.withValues(alpha: .5),
-          ),
-        ),
-      ),
-    );
+    return TrackImage.buildArtworkTile(context, song, radius);
   }
 
   @override
@@ -124,7 +138,7 @@ class _TrackImageState extends State<TrackImage> {
             final double availH = constraints.hasBoundedHeight
                 ? constraints.maxHeight
                 : math.max(0.0, widget.screenSize.height - widget.topInset);
-            final double edgePadding = availH < 440.0 ? 28.0 : 46.0;
+            final double edgePadding = availH < 440.0 ? 18.0 : 28.0;
             final double minSize = math.min(availW, availH).clamp(0.0, 120.0);
             artSize = math
                 .min(availW - edgePadding, availH - edgePadding)
@@ -134,149 +148,180 @@ class _TrackImageState extends State<TrackImage> {
           // Morph padding (12 -> 0) and corner radius (100 -> 15) cleanly
           // across sheet expansion, matching portrait TrackImage transitions.
           final double innerPad = 12.0 * (1.0 - morphT);
-          final double radiusVal = rangeProgress(a: 100.0, b: 15.0, c: morphT);
+          final double expandedCornerRadius = rangeProgress(
+            a: 15.0,
+            b: 10.0,
+            c: widget.lyricsAnim.value,
+          );
+          final double radiusVal = rangeProgress(
+            a: 100.0,
+            b: expandedCornerRadius,
+            c: morphT,
+          );
           final borderRadius = BorderRadius.circular(radiusVal);
           final double overlayOpacity =
               ((widget.data.opacity - widget.data.queueClampedProgress) *
                       (1.0 - widget.lyricsAnim.value))
                   .clamp(0.0, 1.0);
 
-          return AnimatedBuilder(
-        animation: Listenable.merge([widget.sAnim, widget.lyricsAnim]),
-        builder: (context, child) {
-          final double sVal = widget.sAnim.value;
-          final double absSVal = sVal.abs().clamp(0.0, 1.0);
-          final double currentOpacity = (1.0 - absSVal).clamp(0.0, 1.0);
-          final double incomingOpacity = absSVal;
-
-          return Center(
-            child: SizedBox(
-              height: artSize,
-              width: artSize,
-              child: Padding(
-                padding: EdgeInsets.all(innerPad),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                  if (sVal > 0.001)
-                    Positioned.fill(
-                      child: Transform.translate(
-                        offset: Offset(widget.sMaxOffset, 0),
-                        child: Opacity(
-                          opacity: incomingOpacity,
-                          child: _buildSingleArtwork(
-                            context,
-                            nextSong,
-                            borderRadius,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (sVal < -0.001)
-                    Positioned.fill(
-                      child: Transform.translate(
-                        offset: Offset(-widget.sMaxOffset, 0),
-                        child: Opacity(
-                          opacity: incomingOpacity,
-                          child: _buildSingleArtwork(
-                            context,
-                            previousSong,
-                            borderRadius,
-                          ),
-                        ),
-                      ),
-                    ),
-                  Positioned.fill(
-                    child: Opacity(
-                      opacity: currentOpacity,
-                      child: _buildSingleArtwork(
-                        context,
-                        effectiveSong,
-                        borderRadius,
-                      ),
-                    ),
+          if (widget.disableHorizontalSwipe) {
+            return Center(
+              child: SizedBox(
+                height: artSize,
+                width: artSize,
+                child: Padding(
+                  padding: EdgeInsets.all(innerPad),
+                  child: _buildSingleArtwork(
+                    context,
+                    effectiveSong,
+                    borderRadius,
                   ),
-                  Consumer<SleepTimerProvider>(
-                    builder: (context, timer, _) {
-                      if (!timer.isActive || overlayOpacity <= 0.001) {
-                        return const SizedBox();
-                      }
-                      return Positioned(
-                        top: 10,
-                        left: 10,
-                        child: Opacity(
-                          opacity: overlayOpacity,
-                          child: GestureDetector(
-                          onTap: context.read<SettingsProvider>().timerGesture ==
-                                  TimerGesture.tap
-                              ? () => SleepTimerDialog.show(context)
-                              : null,
-                          onLongPress:
-                              context.read<SettingsProvider>().timerGesture ==
-                                      TimerGesture.longPress
-                                  ? () => SleepTimerDialog.show(context)
-                              : null,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
+                ),
+              ),
+            );
+          }
+
+          return AnimatedBuilder(
+            animation: Listenable.merge([widget.sAnim, widget.lyricsAnim]),
+            builder: (context, child) {
+              final double sVal = widget.sAnim.value;
+              final double absSVal = sVal.abs().clamp(0.0, 1.0);
+              final double currentOpacity = (1.0 - absSVal).clamp(0.0, 1.0);
+              final double incomingOpacity = absSVal;
+
+              return Center(
+                child: SizedBox(
+                  height: artSize,
+                  width: artSize,
+                  child: Padding(
+                    padding: EdgeInsets.all(innerPad),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned.fill(
+                          child: Opacity(
+                            opacity: currentOpacity,
+                            child: _buildSingleArtwork(
+                              context,
+                              effectiveSong,
+                              borderRadius,
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(100),
+                          ),
+                        ),
+                        if (sVal > 0.001)
+                          Positioned.fill(
+                            child: Opacity(
+                              opacity: incomingOpacity,
+                              child: _buildSingleArtwork(
+                                context,
+                                nextSong,
+                                borderRadius,
+                              ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  FlutterRemix.timer_2_line,
-                                  size: 14,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  timer.remainingTime?.shortFormat() ?? "00:00",
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                          ),
+                        if (sVal < -0.001)
+                          Positioned.fill(
+                            child: Opacity(
+                              opacity: incomingOpacity,
+                              child: _buildSingleArtwork(
+                                context,
+                                previousSong,
+                                borderRadius,
+                              ),
+                            ),
+                          ),
+                          Consumer<SleepTimerProvider>(
+                            builder: (context, timer, _) {
+                              if (!timer.isActive || overlayOpacity <= 0.001) {
+                                return const SizedBox();
+                              }
+                              return Positioned(
+                                top: 10,
+                                left: 10,
+                                child: Opacity(
+                                  opacity: overlayOpacity,
+                                  child: GestureDetector(
+                                    onTap:
+                                        context
+                                                .read<SettingsProvider>()
+                                                .timerGesture ==
+                                            TimerGesture.tap
+                                        ? () => SleepTimerDialog.show(context)
+                                        : null,
+                                    onLongPress:
+                                        context
+                                                .read<SettingsProvider>()
+                                                .timerGesture ==
+                                            TimerGesture.longPress
+                                        ? () => SleepTimerDialog.show(context)
+                                        : null,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          100,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            FlutterRemix.timer_2_line,
+                                            size: 14,
+                                            color: Colors.white,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            timer.remainingTime
+                                                    ?.shortFormat() ??
+                                                "00:00",
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
-                        ),
-                        ),
-                      );
-                    },
-                  ),
-                  if (!isRepeatOne && overlayOpacity > 0.001)
-                    Positioned(
-                      bottom: 8,
-                      left: 8,
-                      right: 8,
-                      child: Opacity(
-                        opacity: overlayOpacity,
-                        child: NixUpNextIndicator(data: widget.data),
+                          if (!isRepeatOne && overlayOpacity > 0.001)
+                            Positioned(
+                              bottom: 8,
+                              left: 8,
+                              right: 8,
+                              child: Opacity(
+                                opacity: overlayOpacity,
+                                child: NixUpNextIndicator(data: widget.data),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                ],
-              ),
-              ),
-            ),
+                  ),
+                );
+            },
           );
-        },
-      );
         },
       );
     }
 
-    final double maxStandardSize = widget.screenSize.width - 46.0;
+    final double maxStandardSize = widget.screenSize.width - 30.0;
     final double availableHeight =
         widget.screenSize.height -
         (widget.maxOffset / 2.30) -
         (widget.topInset + 80.0) -
-        24.0;
+        14.0;
     final double expandedSize = availableHeight < maxStandardSize
         ? availableHeight.clamp(120.0, maxStandardSize)
         : maxStandardSize;
@@ -290,8 +335,18 @@ class _TrackImageState extends State<TrackImage> {
         final double incomingOpacity = absSVal;
 
         final borderRadius = BorderRadius.circular(
-          rangeProgress(a: 100.0, b: 15.0, c: widget.data.bounceClampedProgress),
+          rangeProgress(
+            a: 100.0,
+            b: 15.0,
+            c: widget.data.bounceClampedProgress,
+          ),
         );
+
+        final portraitLyrics = NowPlayingPhysics.portraitLyricsOffsets(
+          maxOffset: widget.maxOffset,
+          bottomInset: widget.bottomInset,
+        );
+        final double bp = widget.data.bounceProgress.clamp(0, 2);
 
         return Transform.translate(
           offset: Offset(
@@ -308,32 +363,27 @@ class _TrackImageState extends State<TrackImage> {
               0,
               widget.data.bottomOffset +
                   rangeProgress(
-                    a: -widget.maxOffset /
-                        2.30 *
-                        widget.data.bounceProgress.clamp(0, 2),
-                    b: -widget.maxOffset /
-                        3.6 *
-                        widget.data.bounceProgress.clamp(0, 2),
-                    c: widget.lyricsAnim.value,
-                  ) +
-                  (90.0 *
-                      widget.lyricsAnim.value *
-                      widget.data.bounceClampedProgress),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(
-                12.0 * (1 - widget.data.bounceClampedProgress),
-              ).add(
-                EdgeInsets.only(
-                  left: rangeProgress(
-                    a: 22.0 *
-                        widget.data.bounceClampedProgress *
-                        widget.lyricsAnim.value,
-                    b: 20.0 * widget.data.bounceClampedProgress,
+                    a: -widget.maxOffset / 2.30 * bp,
+                    b: -portraitLyrics.artBottom * bp,
                     c: widget.lyricsAnim.value,
                   ),
-                ),
-              ),
+            ),
+            child: Padding(
+              padding:
+                  EdgeInsets.all(
+                    12.0 * (1 - widget.data.bounceClampedProgress),
+                  ).add(
+                    EdgeInsets.only(
+                      left: rangeProgress(
+                        a:
+                            22.0 *
+                            widget.data.bounceClampedProgress *
+                            widget.lyricsAnim.value,
+                        b: 14.0 * widget.data.bounceClampedProgress,
+                        c: widget.lyricsAnim.value,
+                      ),
+                    ),
+                  ),
               child: Align(
                 alignment:
                     Alignment.lerp(
@@ -432,18 +482,18 @@ class _TrackImageState extends State<TrackImage> {
                                 child: GestureDetector(
                                   onTap:
                                       context
-                                                  .read<SettingsProvider>()
-                                                  .timerGesture ==
-                                              TimerGesture.tap
-                                          ? () => SleepTimerDialog.show(context)
-                                          : null,
+                                              .read<SettingsProvider>()
+                                              .timerGesture ==
+                                          TimerGesture.tap
+                                      ? () => SleepTimerDialog.show(context)
+                                      : null,
                                   onLongPress:
                                       context
-                                                  .read<SettingsProvider>()
-                                                  .timerGesture ==
-                                              TimerGesture.longPress
-                                          ? () => SleepTimerDialog.show(context)
-                                          : null,
+                                              .read<SettingsProvider>()
+                                              .timerGesture ==
+                                          TimerGesture.longPress
+                                      ? () => SleepTimerDialog.show(context)
+                                      : null,
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,

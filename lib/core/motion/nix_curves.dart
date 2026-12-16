@@ -1,89 +1,91 @@
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:motor/motor.dart';
+import 'package:nix_design/nix_design.dart' show NixMotion, NixMotionCurve;
 import 'nix_durations.dart';
 
-/// Standardized duration-based animation curves and Motor [CurvedMotion] presets for Nix.
-///
-/// Combines Material 3 Expressive curves, signature springy cubic curves, and motor [CurvedMotion] presets.
+/// Standardized `motor`-backed animation curves and [CurvedMotion] presets for Nix.
 @immutable
 abstract final class NixCurves {
   const NixCurves._();
 
-  // --- Signature Nix Curves ---
-  /// Signature bouncing curve for Miniplayer sheet snapping, lyrics expansion, and menu pops.
-  static const Cubic bouncing = Cubic(0.25, 1.0, 0.78, 1.0);
+  // --- Motor-Backed Nix Curves ---
+  /// Signature bouncing spatial curve backed by Motor [NixMotion.expressive].
+  static const Curve bouncing = NixMotionCurve(
+    motion: NixMotion.expressive,
+    durationSeconds: 0.44,
+  );
 
-  /// Springy curve for scale gestures, floating toolbar popups, and dynamic button bounces.
-  static const Cubic springy = Cubic(0.34, 1.56, 0.64, 1.0);
+  /// Springy overshoot curve backed by Motor [NixMotion.expressive] for tactile pops & scales.
+  static const Curve springy = NixMotionCurve(
+    motion: NixMotion.expressive,
+    durationSeconds: 0.36,
+    clamp: false,
+  );
 
-  /// Snappy curve for quick list updates, track reordering, and slider handle updates.
-  static const Cubic snappy = Cubic(0.2, 1.05, 0.5, 1.0);
+  /// Snappy curve backed by Motor [NixMotion.snappy] for quick list updates and chips.
+  static const Curve snappy = NixMotionCurve(
+    motion: NixMotion.snappy,
+    durationSeconds: 0.32,
+    clamp: false,
+  );
 
-  // --- Material 3 Expressive Curves ---
-  /// Expressive Emphasized easing - starts fast, decelerates smoothly with strong emphasis.
-  static const Cubic expressiveEmphasized = Cubic(0.2, 0.0, 0.0, 1.0);
+  // --- Motor-Backed Expressive Easing Curves ---
+  /// Expressive spatial curve backed by Motor [NixMotion.spatial].
+  static const Curve expressiveEmphasized = NixMotionCurve(
+    motion: NixMotion.spatial,
+    durationSeconds: 0.38,
+  );
 
-  /// Expressive Decelerated easing - fast entrance, soft landing.
-  static const Cubic expressiveDecelerated = Cubic(0.05, 0.7, 0.1, 1.0);
+  /// Expressive smooth landing curve backed by Motor [NixMotion.smooth].
+  static const Curve expressiveDecelerated = NixMotionCurve(
+    motion: NixMotion.smooth,
+    durationSeconds: 0.36,
+  );
 
-  /// Expressive Accelerated easing - gentle start, quick exit.
-  static const Cubic expressiveAccelerated = Cubic(0.3, 0.0, 0.8, 0.15);
+  /// Expressive crisp exit curve backed by Motor [NixMotion.effects].
+  static const Curve expressiveAccelerated = NixMotionCurve(
+    motion: NixMotion.effects,
+    durationSeconds: 0.24,
+  );
 
   // --- Standard Flutter Utilities ---
-  /// Standard smooth ease-in-out cubic curve.
-  static const Curve standard = Curves.easeInOutCubic;
+  /// Smooth ease curve backed by Motor [NixMotion.standard].
+  static const Curve standard = NixMotion.standardCurve;
 
-  /// Standard ease-out decelerate curve.
-  static const Curve standardDecelerate = Curves.easeOutCubic;
+  /// Smooth decelerate curve backed by Motor [NixMotion.smooth].
+  static const Curve standardDecelerate = NixMotion.standardCurve;
 
-  /// Standard ease-in accelerate curve.
-  static const Curve standardAccelerate = Curves.easeInCubic;
+  /// Crisp accelerate/effects curve backed by Motor [NixMotion.effects].
+  static const Curve standardAccelerate = NixMotionCurve(
+    motion: NixMotion.effects,
+    durationSeconds: 0.24,
+  );
 
   /// Linear curve for constant speed animations like CD rotation.
   static const Curve linear = Curves.linear;
 }
 
-/// Pre-configured Motor [CurvedMotion] presets combining [NixDurations] and [NixCurves].
-///
-/// Ready for instant use with Motor's `MotionController`, `MotionBuilder`, or converted to standard Flutter [Curve] via `.toCurve`.
+/// Pre-configured Motor [Motion] presets aligned with [NixDurations].
 @immutable
 abstract final class NixCurvedMotions {
   const NixCurvedMotions._();
 
-  /// Quick 180ms motor curved motion for track swiping and immediate UI changes.
-  static const CurvedMotion fast = CurvedMotion(
-    NixDurations.fast,
-    NixCurves.expressiveDecelerated,
-  );
+  /// Quick motor spatial motion for track swiping and immediate UI changes.
+  static final Motion fast = NixMotion.spatialFast.scaleTo(NixDurations.fast);
 
-  /// Short 250ms motor curved motion for button scale feedback and chip toggles.
-  static const CurvedMotion short = CurvedMotion(
-    NixDurations.short,
-    NixCurves.expressiveEmphasized,
-  );
+  /// Short motor spatial motion for button scale feedback and chip toggles.
+  static final Motion short = NixMotion.spatial.scaleTo(NixDurations.short);
 
-  /// Medium 350ms motor curved motion for Miniplayer expansion, modal dialogs, and drawer menus.
-  static const CurvedMotion medium = CurvedMotion(
-    NixDurations.medium,
-    NixCurves.expressiveEmphasized,
-  );
+  /// Medium motor smooth motion for Miniplayer expansion, modal dialogs, and drawer menus.
+  static const Motion medium = NixMotion.smooth;
 
-  /// Long 500ms motor curved motion for page transitions and lyrics view transitions.
-  static const CurvedMotion long = CurvedMotion(
-    NixDurations.long,
-    NixCurves.expressiveEmphasized,
-  );
+  /// Long motor expressive motion for page transitions and lyrics view transitions.
+  static final Motion long = NixMotion.expressive.scaleTo(NixDurations.long);
 
-  /// Bouncy 350ms motor curved motion using Nix signature bounce physics curve.
-  static const CurvedMotion bouncy = CurvedMotion(
-    NixDurations.medium,
-    NixCurves.bouncing,
-  );
+  /// Bouncy motor expressive spring for signature bounce motion.
+  static const Motion bouncy = NixMotion.expressive;
 
-  /// Snappy 250ms motor curved motion for fast snappy list item updates.
-  static const CurvedMotion snappy = CurvedMotion(
-    NixDurations.short,
-    NixCurves.snappy,
-  );
+  /// Snappy motor spring for fast list item updates.
+  static const Motion snappy = NixMotion.snappy;
 }

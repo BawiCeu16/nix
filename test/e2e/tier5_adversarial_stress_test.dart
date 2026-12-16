@@ -363,12 +363,10 @@ void main() {
         playing: true,
       );
 
-      late AnimationController anim;
+      final anim = AnimationController(vsync: tester, value: 1.0);
+      addTearDown(anim.dispose);
       await tester.pumpWidget(wrapWithE2EProviders(
-        Builder(builder: (c) {
-          anim = AnimationController(vsync: tester, value: 1.0);
-          return Scaffold(body: NowPlaying(animation: anim, bottomInset: 0.0));
-        }),
+        Scaffold(body: NowPlaying(animation: anim, bottomInset: 0.0)),
         ctx,
       ));
       await tester.pumpAndSettle();
@@ -387,8 +385,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
       tester.expectNoOverflow();
 
-      // Settle
+      // Settle spring animation completely
       await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
       tester.expectNoOverflow();
     });
 

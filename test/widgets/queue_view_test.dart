@@ -181,7 +181,9 @@ void main() {
         await tester.pumpAndSettle();
 
         final firstHandle = find.byType(NixReorderHandle).first;
-        final gesture = await tester.startGesture(tester.getCenter(firstHandle));
+        final gesture = await tester.startGesture(
+          tester.getCenter(firstHandle),
+        );
         await gesture.moveBy(const Offset(0.0, 24.0));
         await tester.pump();
         await gesture.moveBy(const Offset(0.0, 90.0));
@@ -225,7 +227,10 @@ void main() {
         await tester.pump();
         await gesture.moveBy(const Offset(-200.0, 0.0));
         await tester.pump();
-        expect(tester.getTopLeft(find.text('Track 2')).dx, lessThan(initialX - 140.0));
+        expect(
+          tester.getTopLeft(find.text('Track 2')).dx,
+          lessThan(initialX - 140.0),
+        );
 
         await gesture.moveBy(const Offset(180.0, 0.0));
         await tester.pump();
@@ -235,7 +240,10 @@ void main() {
         expect(find.text('Track 2'), findsOneWidget);
         expect(find.text('8 tracks'), findsOneWidget);
         expect(queueMusic.currentPlaylist?.tracks.length, equals(8));
-        expect(tester.getTopLeft(find.text('Track 2')).dx, closeTo(initialX, 1.0));
+        expect(
+          tester.getTopLeft(find.text('Track 2')).dx,
+          closeTo(initialX, 1.0),
+        );
       },
     );
 
@@ -277,11 +285,7 @@ void main() {
         // 1. QueueTile swipe left -> delete icon only, no 'Remove' text.
         await tester.pumpWidget(
           wrapQueue(
-            QueueTile(
-              title: 'Queue Item',
-              subtitle: 'Artist',
-              onRemove: () {},
-            ),
+            QueueTile(title: 'Queue Item', subtitle: 'Artist', onRemove: () {}),
           ),
         );
         await tester.pumpAndSettle();

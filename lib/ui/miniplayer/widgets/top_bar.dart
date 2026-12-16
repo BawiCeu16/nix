@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nix/core/motion/nix_durations.dart';
+import 'package:nix/core/motion/motion.dart';
 import 'package:nix/providers/sleep_timer_provider.dart';
 import 'package:nix/ui/widgets/dialogs/sleep_timer_dialog.dart';
 import 'package:provider/provider.dart';
@@ -37,8 +37,8 @@ class TopBar extends StatelessWidget {
 
     final Widget content = Padding(
       padding: isLandscape
-          ? const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0)
-          : const EdgeInsets.all(12.0),
+          ? const EdgeInsets.symmetric(horizontal: 2.0, vertical: 0.0)
+          : const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -61,6 +61,8 @@ class TopBar extends StatelessWidget {
                 ),
                 AnimatedSwitcher(
                   duration: NixDurations.medium,
+                  switchInCurve: NixCurves.expressiveDecelerated,
+                  switchOutCurve: NixCurves.expressiveAccelerated,
                   transitionBuilder: (child, animation) =>
                       FadeTransition(opacity: animation, child: child),
                   child: Text(
@@ -79,7 +81,7 @@ class TopBar extends StatelessWidget {
             ),
           ),
           IconButton.filledTonal(
-            padding: const EdgeInsets.symmetric(horizontal: 15),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             onPressed: () {
               final track = currentMusic.currentTrack;
               if (track == null) return;

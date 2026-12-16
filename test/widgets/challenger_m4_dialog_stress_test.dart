@@ -11,6 +11,8 @@ import 'package:nix/ui/widgets/dialogs/track_info_dialog.dart';
 import 'package:nix/ui/widgets/dialogs/sleep_timer_dialog.dart';
 import 'package:nix/ui/widgets/buttons/expressive_button.dart';
 import 'package:nix/ui/widgets/buttons/expressive_tone_button.dart';
+import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
+import 'package:nix_design/nix_design.dart' show NixListView;
 
 import '../e2e/e2e_test_harness.dart';
 
@@ -363,5 +365,49 @@ void main() {
         });
       }
     });
+
+    testWidgets(
+      'NixDialog disables nested NixGroupedSection appear animation and dismisses promptly',
+      (tester) async {
+        tester.setLandscape(const Size(844, 390));
+
+        await tester.pumpWidget(
+          wrapWithE2EProviders(
+            Builder(
+              builder: (c) => ElevatedButton(
+                onPressed: () => NixDialog.show(
+                  context: c,
+                  title: 'Quick Options',
+                  children: [
+                    NixGroupedSection(
+                      children: [
+                        buildNixCardItem(
+                          c,
+                          title: 'Option One',
+                          onTap: () => Navigator.of(c, rootNavigator: true).pop(),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                child: const Text('Open Fast Dialog'),
+              ),
+            ),
+            ctx,
+          ),
+        );
+
+        await tester.tap(find.text('Open Fast Dialog'));
+        await tester.pumpAndSettle();
+
+        final listView = tester.widget<NixListView>(find.byType(NixListView));
+        expect(listView.enableAppearAnimation, isFalse);
+        expect(listView.enableItemTransitions, isFalse);
+
+        await tester.tap(find.text('Option One'));
+        await tester.pumpAndSettle();
+        expect(find.text('Quick Options'), findsNothing);
+      },
+    );
   });
 }

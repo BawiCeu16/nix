@@ -1,7 +1,8 @@
+import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 import 'package:nix/core/motion.dart';
 
-/// A circular Material 3 Expressive button that animates its scale when pressed.
+/// A circular Material 3 Expressive button that animates its scale with Motor springs when pressed.
 /// This button is 1:1 and maintains a circular shape regardless of state.
 class ExpressiveHugeButton extends StatefulWidget {
   final VoidCallback? onPressed;
@@ -27,17 +28,18 @@ class _ExpressiveHugeButtonState extends State<ExpressiveHugeButton> {
     final colorScheme = Theme.of(context).colorScheme;
     final enabled = widget.onPressed != null;
 
-    final targetScale = _isPressed ? 0.90 : 1.0;
-
-    return AnimatedScale(
-      scale: targetScale,
-      duration: NixDurations.short,
-      curve: NixCurves.springy,
-      child: AnimatedContainer(
+    return SingleMotionBuilder(
+      value: _isPressed ? 1.0 : 0.0,
+      motion: NixSprings.buttonPress,
+      builder: (context, pressT, child) {
+        return Transform.scale(
+          scale: lerpDouble(1.0, 0.90, pressT)!,
+          child: child,
+        );
+      },
+      child: Container(
         height: widget.size,
         width: widget.size,
-        duration: NixDurations.fast,
-        curve: NixCurves.expressiveDecelerated,
         decoration: BoxDecoration(
           color: enabled
               ? colorScheme.primary

@@ -55,6 +55,7 @@ dependencies:
   nix_design:
     path: ../packages/nix_design
   material_ui: ^1.14.0
+  amicons: ^1.0.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

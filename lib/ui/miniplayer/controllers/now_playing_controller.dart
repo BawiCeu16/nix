@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/gestures.dart';
@@ -18,7 +19,7 @@ enum ActiveGesture { none, vertical, horizontal }
 
 /// Calculates animation values, thresholds, and physics curves for the NowPlaying sheet.
 class NowPlayingPhysics {
-  static const Cubic bouncingCurve = NixCurves.bouncing;
+  static const Curve bouncingCurve = NixCurves.bouncing;
   static const double headRoom = 50.0;
   static const double actuationOffset = 100.0;
   static const double deadSpace = 100.0;
@@ -33,6 +34,45 @@ class NowPlayingPhysics {
     required double bottomInset,
   }) {
     return navBarHeight > 0 ? (navBarHeight + bottomInset) : bottomInset;
+  }
+
+  /// Computes compact bottom-up vertical offsets for Portrait (`!isLandscape`)
+  /// lyrics-on mode, keeping balanced clearance across the three bottom rows
+  /// while maximizing vertical space for lyrics.
+  static ({
+    double controlsBottom,
+    double sliderBottom,
+    double artBottom,
+    double trackInfoContainerBottom,
+    double lyricsSectionBottom,
+  })
+  portraitLyricsOffsets({
+    required double maxOffset,
+    required double bottomInset,
+    double sliderEstimatedHeight = 56.0,
+    double controlsHeight = 70.0,
+    double artSize = 60.0,
+  }) {
+    final double controlsToSliderGap = (maxOffset * 0.010).clamp(8.0, 11.0);
+    final double sliderToArtGap = (maxOffset * 0.010).clamp(7.0, 10.0);
+    final double safeBottomClearance = math.max(0.0, bottomInset) * 0.45;
+    final double controlsBottom =
+        safeBottomClearance + (maxOffset * 0.020).clamp(14.0, 22.0);
+    final double sliderBottom =
+        controlsBottom + controlsHeight + controlsToSliderGap;
+    final double artBottom =
+        sliderBottom + sliderEstimatedHeight + sliderToArtGap;
+    // Align TrackInfo's 82px (+8px vertical padding -> center at +49px)
+    // vertically with the 60px artwork thumbnail (center at artBottom + 30px).
+    final double trackInfoContainerBottom = artBottom - 19.0;
+    final double lyricsSectionBottom = artBottom + artSize + 6.0;
+    return (
+      controlsBottom: controlsBottom,
+      sliderBottom: sliderBottom,
+      artBottom: artBottom,
+      trackInfoContainerBottom: trackInfoContainerBottom,
+      lyricsSectionBottom: lyricsSectionBottom,
+    );
   }
 
   /// Applies staged offset clamping based on active sheet position and user settings.
@@ -156,9 +196,9 @@ class NowPlayingController with ChangeNotifier {
 
   /// Dynamically calculates deadSpace based on orientation insets.
   double get deadSpace => NowPlayingPhysics.getDeadSpace(
-        navBarHeight: navBarHeight,
-        bottomInset: bottomInset,
-      );
+    navBarHeight: navBarHeight,
+    bottomInset: bottomInset,
+  );
 
   bool bounceUp = false;
   bool bounceDown = false;
@@ -278,9 +318,13 @@ class NowPlayingController with ChangeNotifier {
       }
     });
 
+    final bool initiallyPlaying = context
+        .read<CurrentMusicProvider>()
+        .isPlaying;
     playPauseAnim = AnimationController(
       vsync: vsync,
       duration: const Duration(milliseconds: 500),
+      value: initiallyPlaying ? 1.0 : 0.0,
     );
 
     lyricsAnim = AnimationController(
@@ -297,6 +341,10 @@ class NowPlayingController with ChangeNotifier {
         );
         if (offset > maxOffset) {
           snapToExpanded(context, haptic: false);
+          return false;
+        }
+        if (lyricsAnim.value > 0.5) {
+          toggleLyrics();
           return false;
         }
         if (offset > maxOffset / 2) {
@@ -331,13 +379,9 @@ class NowPlayingController with ChangeNotifier {
           sOffset = sMaxOffset;
           try {
             await sAnim
-                .animateTo(
-                  1.0,
-                  curve: Curves.easeOutQuad,
-                  duration: const Duration(milliseconds: 180),
-                )
+                .animateWithMotion(NixSprings.sheetSnap, target: 1.0)
                 .timeout(
-                  const Duration(milliseconds: 250),
+                  const Duration(milliseconds: 280),
                   onTimeout: () => 1.0,
                 );
           } catch (_) {}
@@ -361,13 +405,9 @@ class NowPlayingController with ChangeNotifier {
           sOffset = -sMaxOffset;
           try {
             await sAnim
-                .animateTo(
-                  -1.0,
-                  curve: Curves.easeOutQuad,
-                  duration: const Duration(milliseconds: 180),
-                )
+                .animateWithMotion(NixSprings.sheetSnap, target: -1.0)
                 .timeout(
-                  const Duration(milliseconds: 250),
+                  const Duration(milliseconds: 280),
                   onTimeout: () => -1.0,
                 );
           } catch (_) {}
@@ -431,7 +471,8 @@ class NowPlayingController with ChangeNotifier {
     }
 
     if (widthChanged) {
-      if (sAnim.value.abs() > 0.001 || activeGesture == ActiveGesture.horizontal) {
+      if (sAnim.value.abs() > 0.001 ||
+          activeGesture == ActiveGesture.horizontal) {
         sOffset = sAnim.value * sMaxOffset;
         if (oldSMaxOffset > 0.0) {
           sPrevOffset = (sPrevOffset / oldSMaxOffset) * sMaxOffset;
@@ -478,11 +519,10 @@ class NowPlayingController with ChangeNotifier {
   }
 
   void toggleLyrics() {
-    if (lyricsAnim.value > 0.5) {
-      lyricsAnim.animateBack(0.0, curve: NowPlayingPhysics.bouncingCurve);
-    } else {
-      lyricsAnim.animateTo(1.0, curve: NowPlayingPhysics.bouncingCurve);
-    }
+    lyricsAnim.animateWithMotion(
+      NixSprings.lyricsPanel,
+      target: lyricsAnim.value > 0.5 ? 0.0 : 1.0,
+    );
   }
 
   // --- Vertical Snapping ---
@@ -490,36 +530,43 @@ class NowPlayingController with ChangeNotifier {
     final distance = prevOffset - offset;
     final speed = velocity.getVelocity().pixelsPerSecond.dy;
     const threshold = 500.0;
+    final double verticalVel = maxOffset > 0.0
+        ? (-speed / maxOffset).clamp(-4.5, 4.5)
+        : 0.0;
 
     if (prevOffset > maxOffset + 100.0) {
       if ((speed > threshold && distance > 10) ||
           distance > NowPlayingPhysics.actuationOffset) {
-        snapToExpanded(context);
+        snapToExpanded(context, initialVelocity: verticalVel);
       } else {
-        snapToQueue(context);
+        snapToQueue(context, initialVelocity: verticalVel);
       }
     } else if (prevOffset < maxOffset - 100.0) {
       if (-speed > threshold || -distance > NowPlayingPhysics.actuationOffset) {
-        snapToExpanded(context);
+        snapToExpanded(context, initialVelocity: verticalVel);
       } else if (context.read<SettingsProvider>().swipeToDismiss &&
           offset < -NowPlayingPhysics.actuationOffset / 2) {
-        snapToDismissed(context);
+        snapToDismissed(context, initialVelocity: verticalVel);
       } else {
-        snapToMini(context);
+        snapToMini(context, initialVelocity: verticalVel);
       }
     } else {
       if (speed > threshold || distance > NowPlayingPhysics.actuationOffset) {
-        snapToMini(context);
+        snapToMini(context, initialVelocity: verticalVel);
       } else if (-speed > threshold ||
           -distance > NowPlayingPhysics.actuationOffset) {
-        snapToQueue(context);
+        snapToQueue(context, initialVelocity: verticalVel);
       } else {
-        snapToExpanded(context);
+        snapToExpanded(context, initialVelocity: verticalVel);
       }
     }
   }
 
-  void snapToExpanded(BuildContext context, {bool haptic = true}) {
+  void snapToExpanded(
+    BuildContext context, {
+    bool haptic = true,
+    double initialVelocity = 0.0,
+  }) {
     if (activeGesture == ActiveGesture.horizontal ||
         sAnim.value.abs() > 0.001 ||
         (_swipeFadeAnim != null && _swipeFadeAnim!.value > 0.0)) {
@@ -531,10 +578,14 @@ class NowPlayingController with ChangeNotifier {
     offset = maxOffset;
     if (prevOffset < maxOffset) bounceUp = true;
     if (prevOffset > maxOffset) bounceDown = true;
-    snap(context, haptic: haptic, curve: NowPlayingPhysics.bouncingCurve);
+    snap(context, haptic: haptic, initialVelocity: initialVelocity);
   }
 
-  void snapToMini(BuildContext context, {bool haptic = true}) {
+  void snapToMini(
+    BuildContext context, {
+    bool haptic = true,
+    double initialVelocity = 0.0,
+  }) {
     if (activeGesture == ActiveGesture.horizontal ||
         sAnim.value.abs() > 0.001 ||
         (_swipeFadeAnim != null && _swipeFadeAnim!.value > 0.0)) {
@@ -545,23 +596,31 @@ class NowPlayingController with ChangeNotifier {
     }
     offset = 0;
     bounceDown = false;
-    snap(context, haptic: haptic);
+    snap(context, haptic: haptic, initialVelocity: initialVelocity);
   }
 
-  void snapToQueue(BuildContext context, {bool haptic = true}) {
+  void snapToQueue(
+    BuildContext context, {
+    bool haptic = true,
+    double initialVelocity = 0.0,
+  }) {
     offset = maxOffset * 2;
     bounceUp = false;
-    snap(context, haptic: haptic, curve: NowPlayingPhysics.bouncingCurve);
+    snap(context, haptic: haptic, initialVelocity: initialVelocity);
   }
 
-  void snapToDismissed(BuildContext context, {bool haptic = true}) {
+  void snapToDismissed(
+    BuildContext context, {
+    bool haptic = true,
+    double initialVelocity = 0.0,
+  }) {
     offset = -0.1 * maxOffset;
     final settings = context.read<SettingsProvider>();
     _sheetAnimation
-        .animateTo(
-          -0.1,
-          curve: NowPlayingPhysics.bouncingCurve,
-          duration: const Duration(milliseconds: 300),
+        .animateWithMotion(
+          NixSprings.sheetSnap,
+          target: -0.1,
+          initialVelocity: initialVelocity,
         )
         .then((_) {
           if (haptic) {
@@ -571,13 +630,21 @@ class NowPlayingController with ChangeNotifier {
         });
   }
 
-  void snap(BuildContext context, {bool haptic = true, Curve? curve}) {
+  void snap(
+    BuildContext context, {
+    bool haptic = true,
+    Curve? curve,
+    double initialVelocity = 0.0,
+  }) {
     final settings = context.read<SettingsProvider>();
+    final Motion motion = curve != null
+        ? CurvedMotion(NixDurations.medium, curve)
+        : NixSprings.sheetSnap;
     _sheetAnimation
-        .animateTo(
-          offset / maxOffset,
-          curve: curve ?? NowPlayingPhysics.bouncingCurve,
-          duration: const Duration(milliseconds: 300),
+        .animateWithMotion(
+          motion,
+          target: offset / maxOffset,
+          initialVelocity: initialVelocity,
         )
         .then((_) {
           offset = _sheetAnimation.value * maxOffset;
@@ -591,7 +658,7 @@ class NowPlayingController with ChangeNotifier {
   }
 
   // --- Horizontal Snapping ---
-  void snapToPrev(BuildContext context) {
+  void snapToPrev(BuildContext context, {double initialVelocity = 0.0}) {
     if (_isSnapping) return;
     final currentMusic = context.read<CurrentMusicProvider>();
     final settings = context.read<SettingsProvider>();
@@ -603,10 +670,10 @@ class NowPlayingController with ChangeNotifier {
       notifyListeners();
       sOffset = -sMaxOffset;
       sAnim
-          .animateTo(
-            -1.0,
-            curve: Curves.easeOutQuad,
-            duration: const Duration(milliseconds: 160),
+          .animateWithMotion(
+            NixSprings.trackSwipe,
+            target: -1.0,
+            initialVelocity: initialVelocity,
           )
           .then((_) async {
             currentMusic.playPrevious();
@@ -616,10 +683,9 @@ class NowPlayingController with ChangeNotifier {
             _isSnapping = false;
             activeGesture = ActiveGesture.none;
             if (_swipeFadeAnim != null) {
-              await _swipeFadeAnim!.animateTo(
-                0.0,
-                curve: Curves.easeInQuad,
-                duration: const Duration(milliseconds: 200),
+              await _swipeFadeAnim!.animateWithMotion(
+                NixSprings.effectsFast,
+                target: 0.0,
               );
             }
             notifyListeners();
@@ -635,22 +701,21 @@ class NowPlayingController with ChangeNotifier {
     });
   }
 
-  void snapToCurrent() {
+  void snapToCurrent({double initialVelocity = 0.0}) {
     activeGesture = ActiveGesture.none;
     sOffset = 0;
     notifyListeners();
     sAnim
-        .animateTo(
-          0.0,
-          curve: NowPlayingPhysics.bouncingCurve,
-          duration: const Duration(milliseconds: 180),
+        .animateWithMotion(
+          NixSprings.trackSwipe,
+          target: 0.0,
+          initialVelocity: initialVelocity,
         )
         .then((_) async {
           if (_swipeFadeAnim != null) {
-            await _swipeFadeAnim!.animateTo(
-              0.0,
-              curve: Curves.easeInQuad,
-              duration: const Duration(milliseconds: 180),
+            await _swipeFadeAnim!.animateWithMotion(
+              NixSprings.effectsFast,
+              target: 0.0,
             );
           }
           activeGesture = ActiveGesture.none;
@@ -658,7 +723,7 @@ class NowPlayingController with ChangeNotifier {
         });
   }
 
-  void snapToNext(BuildContext context) {
+  void snapToNext(BuildContext context, {double initialVelocity = 0.0}) {
     if (_isSnapping) return;
     final currentMusic = context.read<CurrentMusicProvider>();
     final settings = context.read<SettingsProvider>();
@@ -670,10 +735,10 @@ class NowPlayingController with ChangeNotifier {
       notifyListeners();
       sOffset = sMaxOffset;
       sAnim
-          .animateTo(
-            1.0,
-            curve: Curves.easeOutQuad,
-            duration: const Duration(milliseconds: 160),
+          .animateWithMotion(
+            NixSprings.trackSwipe,
+            target: 1.0,
+            initialVelocity: initialVelocity,
           )
           .then((_) async {
             currentMusic.playNext();
@@ -683,10 +748,9 @@ class NowPlayingController with ChangeNotifier {
             _isSnapping = false;
             activeGesture = ActiveGesture.none;
             if (_swipeFadeAnim != null) {
-              await _swipeFadeAnim!.animateTo(
-                0.0,
-                curve: Curves.easeInQuad,
-                duration: const Duration(milliseconds: 200),
+              await _swipeFadeAnim!.animateWithMotion(
+                NixSprings.effectsFast,
+                target: 0.0,
               );
             }
             notifyListeners();
@@ -832,8 +896,7 @@ class NowPlayingController with ChangeNotifier {
   void onVerticalDragUpdate(DragUpdateDetails details, BuildContext context) {
     if (_pointerHandledVertical) return;
     if (activeGesture == ActiveGesture.horizontal || isReordering) return;
-    if (details.globalPosition.dy >
-        screenSize.height - deadSpace) {
+    if (details.globalPosition.dy > screenSize.height - deadSpace) {
       return;
     }
     if (activeGesture == ActiveGesture.none) {
@@ -879,11 +942,7 @@ class NowPlayingController with ChangeNotifier {
     }
     activeGesture = ActiveGesture.horizontal;
     sPrevOffset = sOffset;
-    _swipeFadeAnim?.animateTo(
-      1.0,
-      curve: Curves.easeOutQuad,
-      duration: const Duration(milliseconds: 160),
-    );
+    _swipeFadeAnim?.animateWithMotion(NixSprings.effectsFast, target: 1.0);
     notifyListeners();
   }
 
@@ -892,8 +951,7 @@ class NowPlayingController with ChangeNotifier {
     final settings = context.read<SettingsProvider>();
     if (!settings.swipeToChangeTrack) return;
     if (activeGesture == ActiveGesture.vertical) return;
-    if (details.globalPosition.dy >
-        screenSize.height - deadSpace) {
+    if (details.globalPosition.dy > screenSize.height - deadSpace) {
       return;
     }
 
@@ -926,6 +984,9 @@ class NowPlayingController with ChangeNotifier {
 
     final distance = sPrevOffset - sOffset;
     final speed = velocity.getVelocity().pixelsPerSecond.dx;
+    final double horizontalVel = sMaxOffset > 0.0
+        ? (-speed / sMaxOffset).clamp(-8.0, 8.0)
+        : 0.0;
 
     final double distanceThreshold = settings.fastSwipeArtwork
         ? 60.0
@@ -935,12 +996,12 @@ class NowPlayingController with ChangeNotifier {
     final double speedThreshold = settings.fastSwipeArtwork ? 400.0 : 1000.0;
 
     if (canPrev && (speed > speedThreshold || distance > distanceThreshold)) {
-      snapToPrev(context);
+      snapToPrev(context, initialVelocity: horizontalVel);
     } else if (canNext &&
         (-speed > speedThreshold || -distance > distanceThreshold)) {
-      snapToNext(context);
+      snapToNext(context, initialVelocity: horizontalVel);
     } else {
-      snapToCurrent();
+      snapToCurrent(initialVelocity: horizontalVel);
     }
   }
 
