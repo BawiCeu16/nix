@@ -8,7 +8,7 @@
 // 4. Interactive button tap hit-testing for Play/Shuffle in landscape without off-screen warnings
 // 5. CD cover interactive toggle in AlbumTracksPage (state transitions, rapid taps, timer cancellation on dispose)
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nix_design/nix_design.dart' show NixListView;
 

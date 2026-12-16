@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:m3e_floating_toolbar/m3e_floating_toolbar.dart';
 import 'package:nix/core/haptic_utils.dart';
@@ -482,7 +482,6 @@ class _QueueViewState extends State<QueueView> {
                                             icon: const Icon(
                                               FlutterRemix.delete_bin_line,
                                             ),
-                                            label: const Text('Remove'),
                                             onTriggered: () =>
                                                 _removeQueueOccurrence(
                                                   track.id,

@@ -10,7 +10,7 @@
 // 4. Horizontal track skip vs vertical sheet drag gesture disambiguation in landscape.
 // 5. Queue view overlay interactions: list scrolling vs drag-down-to-dismiss disambiguation in landscape.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 

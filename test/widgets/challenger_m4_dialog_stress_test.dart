@@ -3,7 +3,7 @@
 // Empirical Challenger stress tests for Milestone 4:
 // Tests dialogs under extreme keyboard insets and landscape dimensions.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
 import 'package:nix/ui/widgets/dialogs/playlist_dialogs.dart';

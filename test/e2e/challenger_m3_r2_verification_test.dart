@@ -4,7 +4,7 @@
 // Verifies PlaylistViewPage layout switching, hierarchy, and overflow prevention
 // across portrait (599x400) and landscape (600x400 and extreme viewports).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nix_design/nix_design.dart' show NixListView;
 import 'package:nix/models/music/playlist.dart';

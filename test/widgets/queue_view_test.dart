@@ -1,9 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nix/models/music/playlist.dart';
 import 'package:nix/models/music/track.dart';
 import 'package:nix/providers/current_music_provider.dart';
 import 'package:nix/ui/miniplayer/widgets/queue_view.dart';
+import 'package:nix/ui/screens/music/playlists_page.dart';
+import 'package:nix/ui/widgets/tiles/m3e_track_tile.dart';
+import 'package:nix/ui/widgets/tiles/queue_tile.dart';
 import 'package:nix_design/nix_design.dart';
 import 'package:provider/provider.dart';
 
@@ -140,7 +144,8 @@ void main() {
         await tester.pump();
         await gesture.moveBy(const Offset(-100.0, 0.0));
         await tester.pump();
-        expect(find.text('Remove'), findsOneWidget);
+        expect(find.byIcon(FlutterRemix.delete_bin_line), findsOneWidget);
+        expect(find.text('Remove'), findsNothing);
 
         await gesture.moveBy(const Offset(-140.0, 0.0));
         await gesture.up();
@@ -260,6 +265,106 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(controller.offset, greaterThan(40.0));
+      },
+    );
+
+    testWidgets(
+      'QueueTile and M3ETrackTile and PlaylistsPage swipe actions render icon only without text',
+      (tester) async {
+        tester.setViewport(const Size(412, 820));
+        final track = E2EFixtures.createTrack(id: 99, title: 'Swipe Song');
+
+        // 1. QueueTile swipe left -> delete icon only, no 'Remove' text.
+        await tester.pumpWidget(
+          wrapQueue(
+            QueueTile(
+              title: 'Queue Item',
+              subtitle: 'Artist',
+              onRemove: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final qGesture = await tester.startGesture(
+          tester.getCenter(find.text('Queue Item')),
+        );
+        await qGesture.moveBy(const Offset(-24.0, 0.0));
+        await tester.pump();
+        await qGesture.moveBy(const Offset(-100.0, 0.0));
+        await tester.pump();
+        expect(find.byIcon(FlutterRemix.delete_bin_line), findsOneWidget);
+        expect(find.text('Remove'), findsNothing);
+        await qGesture.up();
+        await tester.pumpAndSettle();
+
+        // 2. M3ETrackTile swipe right (Play Next) & left (Remove) -> icons only.
+        await tester.pumpWidget(
+          wrapQueue(
+            M3ETrackTile(
+              track: track,
+              showSwipeOverride: true,
+              onRemove: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final rightSwipe = await tester.startGesture(
+          tester.getCenter(find.text('Swipe Song')),
+        );
+        await rightSwipe.moveBy(const Offset(24.0, 0.0));
+        await tester.pump();
+        await rightSwipe.moveBy(const Offset(100.0, 0.0));
+        await tester.pump();
+        expect(find.byIcon(FlutterRemix.skip_forward_fill), findsOneWidget);
+        expect(find.text('Play Next'), findsNothing);
+        expect(find.text('Play Now'), findsNothing);
+        await rightSwipe.up();
+        await tester.pumpAndSettle();
+
+        final leftSwipe = await tester.startGesture(
+          tester.getCenter(find.text('Swipe Song')),
+        );
+        await leftSwipe.moveBy(const Offset(-24.0, 0.0));
+        await tester.pump();
+        await leftSwipe.moveBy(const Offset(-100.0, 0.0));
+        await tester.pump();
+        expect(find.byIcon(FlutterRemix.delete_bin_line), findsOneWidget);
+        expect(find.text('Remove'), findsNothing);
+        await leftSwipe.up();
+        await tester.pumpAndSettle();
+
+        // 3. M3ETrackTile swipe right when miniplayer hidden (Play Now icon) -> icon only.
+        queueMusic.setTrackForTest(null, playlist: null, playing: false);
+        await tester.pumpAndSettle();
+        final playNowSwipe = await tester.startGesture(
+          tester.getCenter(find.text('Swipe Song')),
+        );
+        await playNowSwipe.moveBy(const Offset(24.0, 0.0));
+        await tester.pump();
+        await playNowSwipe.moveBy(const Offset(100.0, 0.0));
+        await tester.pump();
+        expect(find.byIcon(FlutterRemix.play_fill), findsOneWidget);
+        expect(find.text('Play Now'), findsNothing);
+        await playNowSwipe.up();
+        await tester.pumpAndSettle();
+
+        // 4. PlaylistsPage swipe left -> delete icon only, no 'Delete' text.
+        await tester.pumpWidget(wrapQueue(const PlaylistsPage()));
+        await tester.pumpAndSettle();
+
+        final plGesture = await tester.startGesture(
+          tester.getCenter(find.text('Queue')),
+        );
+        await plGesture.moveBy(const Offset(-24.0, 0.0));
+        await tester.pump();
+        await plGesture.moveBy(const Offset(-100.0, 0.0));
+        await tester.pump();
+        expect(find.byIcon(FlutterRemix.delete_bin_line), findsOneWidget);
+        expect(find.text('Delete'), findsNothing);
+        await plGesture.up();
+        await tester.pumpAndSettle();
       },
     );
   });

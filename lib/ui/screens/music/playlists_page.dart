@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:nix/providers/music_provider.dart';
@@ -125,7 +125,6 @@ class _PlaylistsPageState extends State<PlaylistsPage> {
                                   icon: const Icon(
                                     FlutterRemix.delete_bin_line,
                                   ),
-                                  label: const Text('Delete'),
                                   onTriggered: () =>
                                       _controller.deletePlaylist(
                                         context,

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/providers/current_music_provider.dart';
 
 /// Provides a countdown sleep timer that automatically stops playback when finished.

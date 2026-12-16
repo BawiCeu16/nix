@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Holds all computed animation values and states for the NowPlaying sheet.
 class PlayerAnimationData {

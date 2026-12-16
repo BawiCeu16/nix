@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/ui/miniplayer/controllers/audio_output_controller.dart';
 import 'package:output_route_selector/output_route_selector.dart';
 

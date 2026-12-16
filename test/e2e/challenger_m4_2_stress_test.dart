@@ -7,7 +7,7 @@
 // 2. NixSnackBar responsiveness & layout with NavigationRail present
 // 3. M3EDropdownMenu maxHeight clamping under tight vertical heights
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:m3e_buttons/m3e_buttons.dart' hide M3EHapticFeedback, M3EMotion;

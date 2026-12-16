@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hive/hive.dart';
 import 'package:nix/core/hive_keys.dart';
 import 'package:nix/models/settings/artwork_quality.dart';

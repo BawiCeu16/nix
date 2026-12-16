@@ -51,10 +51,10 @@ dependencies:
   output_route_selector: ^2.1.4
   m3e_floating_toolbar: ^1.0.0
   m3e_dropdown_menu: ^1.0.1
-  motor: ^1.1.0
+  motor: ^2.0.0
   nix_design:
     path: ../packages/nix_design
-
+  material_ui: ^1.14.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -67,6 +67,11 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+
+dependency_overrides:
+  # Required until m3e_dropdown_menu, m3e_buttons, and m3e_floating_toolbar
+  # widen their motor: ^1.1.0 constraint to support motor ^2.0.0 used by nix_design.
+  motor: ^2.0.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

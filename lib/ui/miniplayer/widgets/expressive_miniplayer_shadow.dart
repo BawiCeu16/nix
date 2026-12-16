@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/core/motion.dart';
 
 /// Renders the Expressive linear gradient shadow above the bottom navigation bar

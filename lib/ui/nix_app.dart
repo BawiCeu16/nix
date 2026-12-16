@@ -1,5 +1,6 @@
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' as legacy show ColorScheme;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:nix/providers/current_music_provider.dart';
 import 'package:nix/providers/settings_provider.dart';
@@ -16,7 +17,8 @@ class NixApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
-      builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
+      builder:
+          (legacy.ColorScheme? lightDynamic, legacy.ColorScheme? darkDynamic) {
         // Opt. #2: Use Selector2 to rebuild MaterialApp ONLY when theme-relevant
         // values change. This prevents skipSilence, playbackSpeed, etc. from
         // triggering a full app-level re-layout.
@@ -53,6 +55,15 @@ class NixApp extends StatelessWidget {
               theme: theme,
               darkTheme: darkTheme,
               themeMode: config.themeMode,
+              builder: (context, child) {
+                if (child == null) return const SizedBox.shrink();
+                // TODO: Remove MaterialUiCompatibilityBridge once legacy UI
+                // dependencies (dynamic_color, expressive_refresh,
+                // loading_indicator_m3e / m3e_design, output_route_selector)
+                // migrate to material_ui.
+                // ignore: deprecated_member_use
+                return MaterialUiCompatibilityBridge(child: child);
+              },
               home: hasCompletedOnboarding
                   ? const NavigationScreen()
                   : const OnboardingPage(),
@@ -72,7 +83,7 @@ class _ThemeConfig {
   final bool useAmoledMode;
   final ThemeMode themeMode;
   final Color? dynamicSeedColor;
-  final ColorScheme? lightDynamic;
+  final legacy.ColorScheme? lightDynamic;
 
   const _ThemeConfig({
     required this.accentColorMode,

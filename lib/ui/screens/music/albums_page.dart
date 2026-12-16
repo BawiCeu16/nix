@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:nix/models/music/track.dart';
 import 'package:nix_design/nix_design.dart';

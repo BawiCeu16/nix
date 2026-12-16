@@ -10,7 +10,7 @@
 // 4. RenderFlex overflow resilience across boundary dimensions:
 //    640x360, 844x390, 915x412, 1280x800, 960x320, 800x300, 599x800, 600x600.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 

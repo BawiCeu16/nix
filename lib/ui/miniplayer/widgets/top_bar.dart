@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/core/motion/nix_durations.dart';
 import 'package:nix/providers/sleep_timer_provider.dart';
 import 'package:nix/ui/widgets/dialogs/sleep_timer_dialog.dart';

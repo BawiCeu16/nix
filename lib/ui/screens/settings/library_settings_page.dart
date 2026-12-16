@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:m3e_dropdown_menu/m3e_dropdown_menu.dart';
 import 'package:nix/providers/music_provider.dart';

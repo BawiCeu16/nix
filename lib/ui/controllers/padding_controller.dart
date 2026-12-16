@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A utility controller for calculating dynamic padding across UI lists and carousels.
 /// Can be used anywhere in the app to apply consistent spacing rules based on item indices.

@@ -6,7 +6,7 @@
 // and viewport/orientation manipulation utilities for landscape verification.
 
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:provider/provider.dart';
@@ -469,6 +469,13 @@ Widget wrapWithE2EProviders(
       darkTheme: ThemeData.dark(useMaterial3: true).copyWith(
         splashFactory: InkRipple.splashFactory,
       ),
+      builder: (context, child) {
+        if (child == null) return const SizedBox.shrink();
+        // TODO: Remove MaterialUiCompatibilityBridge once legacy UI
+        // dependencies migrate to material_ui.
+        // ignore: deprecated_member_use
+        return MaterialUiCompatibilityBridge(child: child);
+      },
       home: child,
     ),
   );

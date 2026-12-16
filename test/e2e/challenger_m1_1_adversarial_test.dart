@@ -12,7 +12,7 @@
 // 5. PopScope back-button navigation arbitration across nested routes, dialogs, and player
 // 6. Safe area cutouts and dynamic inset propagation
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 

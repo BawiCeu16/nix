@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -215,7 +215,9 @@ class M3ETrackTile extends StatelessWidget {
                   title: track.title,
                   artist: track.artist,
                   album: track.album,
-                  duration: Duration(milliseconds: track.duration).shortFormat(),
+                  duration: Duration(
+                    milliseconds: track.duration,
+                  ).shortFormat(),
                   size: track.size.formatBytes(),
                   filePath: track.uri,
                   trackId: track.id,
@@ -249,7 +251,6 @@ class M3ETrackTile extends StatelessWidget {
             ? FlutterRemix.skip_forward_fill
             : FlutterRemix.play_fill,
       ),
-      label: Text(isMiniPlayerVisible ? 'Play Next' : 'Play Now'),
       onTriggered: () {
         final currentMusic = context.read<CurrentMusicProvider>();
         if (currentMusic.showMiniPlayer) {
@@ -325,7 +326,6 @@ class M3ETrackTile extends StatelessWidget {
                   backgroundColor: colorScheme.errorContainer,
                   foregroundColor: colorScheme.onErrorContainer,
                   icon: const Icon(FlutterRemix.delete_bin_line),
-                  label: const Text('Remove'),
                   onTriggered: onRemove!,
                 )
               : null,

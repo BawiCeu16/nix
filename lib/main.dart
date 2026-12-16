@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/core/app_initializer.dart';
 import 'package:nix/providers/app_providers.dart';
 import 'package:nix/ui/nix_app.dart';

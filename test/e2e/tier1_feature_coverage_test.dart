@@ -15,7 +15,7 @@
 // 11. Centralized Dialogs & Menus
 // 12. OnboardingPage (4-Step Wizard)
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nix_design/nix_design.dart' show NixListView, NixWaveSlider;

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/services/user_repository.dart';
 
 /// Manages User metadata state and delegates persistence to [UserRepository].

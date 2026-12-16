@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix_design/nix_design.dart';
 
 /// Groups items in a non-scrolling [NixListView] without redundant outer

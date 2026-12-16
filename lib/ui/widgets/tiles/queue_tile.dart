@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:nix/ui/widgets/tiles/m3e_track_tile.dart';
 import 'package:nix_design/nix_design.dart';
@@ -50,7 +50,6 @@ class QueueTile extends StatelessWidget {
               backgroundColor: colorScheme.errorContainer,
               foregroundColor: colorScheme.onErrorContainer,
               icon: const Icon(FlutterRemix.delete_bin_line),
-              label: const Text('Remove'),
               onTriggered: onRemove!,
             )
           : null,

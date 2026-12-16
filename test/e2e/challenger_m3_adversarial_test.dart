@@ -5,7 +5,7 @@
 // and adaptive grids (AlbumsPage, ArtistsPage) across extreme landscape dimensions,
 // boundary breakpoints, extreme data cardinalities, and adversarial inputs.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nix_design/nix_design.dart' show NixListView, NixSliverList;
 import 'package:nix/models/music/album.dart';

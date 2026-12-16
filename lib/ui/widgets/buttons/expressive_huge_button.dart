@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/core/motion.dart';
 
 /// A circular Material 3 Expressive button that animates its scale when pressed.

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/models/settings/artwork_quality.dart';
 import 'package:nix/models/settings/timer_gesture.dart';
 import 'package:nix/services/settings_repository.dart';

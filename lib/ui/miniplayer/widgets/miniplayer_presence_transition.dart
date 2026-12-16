@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/core/motion.dart';
 
 /// Wraps the Miniplayer with a high-performance fade in / fade out animation

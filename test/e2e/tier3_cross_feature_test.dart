@@ -8,7 +8,7 @@
 // - E2E-T3-04: Landscape Queue Reordering + Real-Time Track Change
 // - E2E-T3-05: Landscape Search Input + SnackBar Notification Feedback
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
 import 'package:flutter_test/flutter_test.dart';
 
