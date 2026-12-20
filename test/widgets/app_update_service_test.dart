@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -16,6 +17,7 @@ String _sampleReleasesJson({
   String tagName = 'v1.2.0',
   String name = 'Nix v1.2.0',
   int apkSize = 10,
+  String? apkSha256,
   bool includeAssets = true,
   String? customBody,
 }) {
@@ -55,6 +57,7 @@ String _sampleReleasesJson({
                 'browser_download_url':
                     'https://github.com/BawiCeu16/nix/releases/download/$tagName/nix-$tagName-armeabi-v7a.apk',
                 'size': apkSize,
+                if (apkSha256 != null) 'digest': 'sha256:$apkSha256',
                 'content_type': 'application/vnd.android.package-archive',
               },
               {
@@ -62,6 +65,7 @@ String _sampleReleasesJson({
                 'browser_download_url':
                     'https://github.com/BawiCeu16/nix/releases/download/$tagName/nix-$tagName-arm64-v8a.apk',
                 'size': apkSize,
+                if (apkSha256 != null) 'digest': 'sha256:$apkSha256',
                 'content_type': 'application/vnd.android.package-archive',
               },
               {
@@ -69,6 +73,7 @@ String _sampleReleasesJson({
                 'browser_download_url':
                     'https://github.com/BawiCeu16/nix/releases/download/$tagName/nix-$tagName-universal.apk',
                 'size': apkSize,
+                if (apkSha256 != null) 'digest': 'sha256:$apkSha256',
                 'content_type': 'application/vnd.android.package-archive',
               },
               {
@@ -226,6 +231,7 @@ Fixes:
       });
 
       final payload = List<int>.generate(10, (i) => i);
+      final payloadDigest = sha256.convert(payload).toString();
       final client = MockClient.streaming((request, bodyStream) async {
         final stream = Stream<List<int>>.fromIterable([
           payload.sublist(0, 4),
@@ -239,11 +245,13 @@ Fixes:
         tempDirectoryProvider: () async => tempDir,
       );
 
-      const asset = AppReleaseAsset(
+      final asset = AppReleaseAsset(
         name: 'nix-v1.2.0-arm64-v8a.apk',
-        downloadUrl: 'https://example.com/nix-v1.2.0-arm64-v8a.apk',
+        downloadUrl:
+            'https://github.com/BawiCeu16/nix/releases/download/v1.2.0/nix-v1.2.0-arm64-v8a.apk',
         sizeBytes: 10,
         contentType: 'application/vnd.android.package-archive',
+        sha256Digest: payloadDigest,
       );
 
       final recordedProgress = <double?>[];
@@ -291,6 +299,126 @@ Fixes:
       final partFile = File('$filePath.part');
       expect(await partFile.exists(), isFalse);
     });
+
+    test('resolves SHA256SUMS.txt fallback and blocks untrusted URLs or tampered APKs', () async {
+      final tempDir = await Directory.systemTemp.createTemp('nix_sec_test_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final validBytes = List<int>.generate(12, (i) => i + 5);
+      final validSha = sha256.convert(validBytes).toString();
+      final client = MockClient((request) async {
+        if (request.url.toString() == AppUpdateService.releasesApiUrl) {
+          return http.Response(
+            _sampleReleasesJson(apkSize: validBytes.length),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.path.endsWith('SHA256SUMS.txt')) {
+          return http.Response(
+            '$validSha  nix-v1.2.0-arm64-v8a.apk\n',
+            200,
+          );
+        }
+        return http.Response('unexpected', 404);
+      });
+
+      final service = AppUpdateService(
+        client: client,
+        supportedAbisProvider: () async => const ['arm64-v8a'],
+        tempDirectoryProvider: () async => tempDir,
+      );
+
+      // Resolves digest automatically from SHA256SUMS.txt when asset.digest omitted.
+      final check = await service.checkForUpdates(currentVersion: '1.0.0');
+      expect(check.recommendedAsset?.sha256Digest, validSha);
+
+      // Untrusted browser or download URLs are blocked.
+      expect(
+        await service.openReleaseInBrowser('http://github.com/BawiCeu16/nix/releases'),
+        isFalse,
+      );
+      expect(
+        await service.openReleaseInBrowser('https://evil.example/nix/releases'),
+        isFalse,
+      );
+      await expectLater(
+        () => service.downloadApk(
+          AppReleaseAsset(
+            name: 'nix-v1.2.0-arm64-v8a.apk',
+            downloadUrl: 'https://evil.example/nix.apk',
+            sizeBytes: 12,
+            contentType: 'application/vnd.android.package-archive',
+            sha256Digest: validSha,
+          ),
+          onProgress: (_, _, _) {},
+        ),
+        throwsA(
+          isA<AppUpdateException>().having(
+            (e) => e.message,
+            'message',
+            contains('untrusted APK download URL'),
+          ),
+        ),
+      );
+
+      // Missing SHA-256 digest is refused.
+      await expectLater(
+        () => service.downloadApk(
+          const AppReleaseAsset(
+            name: 'nix-v1.2.0-arm64-v8a.apk',
+            downloadUrl:
+                'https://github.com/BawiCeu16/nix/releases/download/v1.2.0/nix-v1.2.0-arm64-v8a.apk',
+            sizeBytes: 12,
+            contentType: 'application/vnd.android.package-archive',
+          ),
+          onProgress: (_, _, _) {},
+        ),
+        throwsA(
+          isA<AppUpdateException>().having(
+            (e) => e.message,
+            'message',
+            contains('missing a SHA-256 checksum'),
+          ),
+        ),
+      );
+
+      // Corrupted/tampered stream bytes fail checksum verification & remove files.
+      final tamperedClient = MockClient.streaming((request, bodyStream) async {
+        return http.StreamedResponse(
+          Stream.value(List<int>.filled(validBytes.length, 0xFF)),
+          200,
+          contentLength: validBytes.length,
+        );
+      });
+      final tamperedService = AppUpdateService(
+        client: tamperedClient,
+        tempDirectoryProvider: () async => tempDir,
+      );
+
+      await expectLater(
+        () => tamperedService.downloadApk(
+          check.recommendedAsset!,
+          onProgress: (_, _, _) {},
+        ),
+        throwsA(
+          isA<AppUpdateException>().having(
+            (e) => e.message,
+            'message',
+            contains('checksum mismatch'),
+          ),
+        ),
+      );
+
+      final updatesDir = Directory(
+        '${tempDir.path}${Platform.pathSeparator}nix_updates',
+      );
+      expect(await updatesDir.list().isEmpty, isTrue);
+    });
   });
 
   group('AboutPage update options UI', () {
@@ -317,13 +445,17 @@ Fixes:
         });
 
         final apkBytes = List<int>.generate(12, (i) => i + 1);
+        final apkSha = sha256.convert(apkBytes).toString();
         final launchedUrls = <Uri>[];
         final installedApkPaths = <String>[];
 
         final client = MockClient.streaming((request, bodyStream) async {
           if (request.url.toString() == AppUpdateService.releasesApiUrl) {
             final jsonBytes = utf8.encode(
-              _sampleReleasesJson(apkSize: apkBytes.length),
+              _sampleReleasesJson(
+                apkSize: apkBytes.length,
+                apkSha256: apkSha,
+              ),
             );
             return http.StreamedResponse(
               Stream.value(jsonBytes),
@@ -566,13 +698,17 @@ Fixes:
         });
 
         final apkBytes = List<int>.generate(16, (i) => i + 10);
+        final apkSha = sha256.convert(apkBytes).toString();
         final launchedUrls = <Uri>[];
         final installedPaths = <String>[];
 
         final client = MockClient.streaming((request, bodyStream) async {
           if (request.url.toString() == AppUpdateService.releasesApiUrl) {
             final jsonBytes = utf8.encode(
-              _sampleReleasesJson(apkSize: apkBytes.length),
+              _sampleReleasesJson(
+                apkSize: apkBytes.length,
+                apkSha256: apkSha,
+              ),
             );
             return http.StreamedResponse(
               Stream.value(jsonBytes),

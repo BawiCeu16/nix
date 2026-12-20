@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -145,13 +146,35 @@ class AppReleaseAsset {
   final String downloadUrl;
   final int sizeBytes;
   final String contentType;
+  final String? sha256Digest;
 
   const AppReleaseAsset({
     required this.name,
     required this.downloadUrl,
     required this.sizeBytes,
     required this.contentType,
+    this.sha256Digest,
   });
+
+  static final RegExp _sha256Pattern = RegExp(
+    r'^(?:sha256:)?([0-9a-fA-F]{64})$',
+  );
+
+  static String? normalizeSha256(String? raw) {
+    if (raw == null) return null;
+    final match = _sha256Pattern.firstMatch(raw.trim());
+    return match?.group(1)?.toLowerCase();
+  }
+
+  AppReleaseAsset copyWith({String? sha256Digest}) {
+    return AppReleaseAsset(
+      name: name,
+      downloadUrl: downloadUrl,
+      sizeBytes: sizeBytes,
+      contentType: contentType,
+      sha256Digest: sha256Digest ?? this.sha256Digest,
+    );
+  }
 
   factory AppReleaseAsset.fromJson(Map<String, dynamic> json) {
     return AppReleaseAsset(
@@ -159,6 +182,7 @@ class AppReleaseAsset {
       downloadUrl: (json['browser_download_url'] as String?) ?? '',
       sizeBytes: (json['size'] as num?)?.toInt() ?? 0,
       contentType: (json['content_type'] as String?) ?? '',
+      sha256Digest: normalizeSha256(json['digest'] as String?),
     );
   }
 
@@ -549,6 +573,12 @@ class AppUpdateService {
       'https://github.com/$repoOwner/$repoName/releases';
 
   static const MethodChannel _channel = MethodChannel('com.c.nix/app_updater');
+  static const Set<String> _trustedDownloadHosts = {
+    'github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
+    'github-releases.githubusercontent.com',
+  };
 
   final http.Client _client;
   final bool _ownsClient;
@@ -569,6 +599,71 @@ class AppUpdateService {
         _tempDirectoryProvider = tempDirectoryProvider,
         _apkInstaller = apkInstaller,
         _urlLauncher = urlLauncher;
+
+  static bool isTrustedGitHubWebUrl(Uri uri) {
+    if (uri.scheme.toLowerCase() != 'https') return false;
+    if (uri.host.toLowerCase() != 'github.com') return false;
+    const prefix = '/$repoOwner/$repoName';
+    return uri.path == prefix || uri.path.startsWith('$prefix/');
+  }
+
+  static bool isTrustedDownloadUrl(Uri uri) {
+    if (uri.scheme.toLowerCase() != 'https') return false;
+    final host = uri.host.toLowerCase();
+    if (!_trustedDownloadHosts.contains(host)) return false;
+    if (host == 'github.com') {
+      return uri.path.startsWith('/$repoOwner/$repoName/releases/');
+    }
+    return true;
+  }
+
+  static Map<String, String> parseSha256Sums(String body) {
+    final map = <String, String>{};
+    final linePattern = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+)$');
+    for (final rawLine in body.replaceAll('\r\n', '\n').split('\n')) {
+      final match = linePattern.firstMatch(rawLine.trim());
+      if (match == null) continue;
+      final digest = match.group(1)!.toLowerCase();
+      final fileName = match.group(2)!.trim();
+      if (fileName.isNotEmpty) {
+        map[fileName] = digest;
+      }
+    }
+    return map;
+  }
+
+  Future<String?> _resolveChecksumFromSumsAsset(
+    AppReleaseInfo release,
+    AppReleaseAsset targetAsset,
+  ) async {
+    AppReleaseAsset? sumsAsset;
+    for (final asset in release.assets) {
+      if (asset.name == 'SHA256SUMS.txt') {
+        sumsAsset = asset;
+        break;
+      }
+    }
+    if (sumsAsset == null) return null;
+
+    final sumsUri = Uri.tryParse(sumsAsset.downloadUrl);
+    if (sumsUri == null || !isTrustedDownloadUrl(sumsUri)) return null;
+
+    try {
+      final sumsResp = await _client
+          .get(
+            sumsUri,
+            headers: const {'User-Agent': 'nix-app-updater'},
+          )
+          .timeout(const Duration(seconds: 10));
+      if (sumsResp.statusCode >= 200 && sumsResp.statusCode < 300) {
+        final checksums = parseSha256Sums(utf8.decode(sumsResp.bodyBytes));
+        return checksums[targetAsset.name];
+      }
+    } catch (_) {
+      // Ignore fallback checksum fetch failures; download will enforce requirements.
+    }
+    return null;
+  }
 
   Future<List<String>> getSupportedAbis() async {
     if (_supportedAbisProvider != null) {
@@ -661,7 +756,20 @@ class AppUpdateService {
     final latest = releases.first;
     final hasUpdate = latest.parsedVersion.isNewerThan(currentParsed);
     final abis = await getSupportedAbis();
-    final recommendedAsset = latest.selectBestApkAsset(abis);
+    var recommendedAsset = latest.selectBestApkAsset(abis);
+    if (hasUpdate &&
+        recommendedAsset != null &&
+        recommendedAsset.sha256Digest == null) {
+      final resolvedDigest = await _resolveChecksumFromSumsAsset(
+        latest,
+        recommendedAsset,
+      );
+      if (resolvedDigest != null) {
+        recommendedAsset = recommendedAsset.copyWith(
+          sha256Digest: resolvedDigest,
+        );
+      }
+    }
 
     return AppUpdateCheckResult(
       latestRelease: latest,
@@ -673,15 +781,25 @@ class AppUpdateService {
   }
 
   /// Downloads [asset] into `<cache>/nix_updates/<asset.name>` while streaming
-  /// byte progress to [onProgress].
+  /// byte progress to [onProgress] and verifying HTTPS origin + SHA-256 hash.
   Future<String> downloadApk(
     AppReleaseAsset asset, {
     required void Function(double? progress, int receivedBytes, int? totalBytes)
         onProgress,
     bool Function()? isCancelled,
   }) async {
-    if (asset.downloadUrl.isEmpty) {
-      throw const AppUpdateException('Release asset does not have a download URL.');
+    final downloadUri = Uri.tryParse(asset.downloadUrl);
+    if (downloadUri == null || !isTrustedDownloadUrl(downloadUri)) {
+      throw const AppUpdateException(
+        'Security check failed: untrusted APK download URL.',
+      );
+    }
+
+    final expectedSha256 = AppReleaseAsset.normalizeSha256(asset.sha256Digest);
+    if (expectedSha256 == null) {
+      throw const AppUpdateException(
+        'Security check failed: release asset is missing a SHA-256 checksum.',
+      );
     }
 
     final tempRoot = _tempDirectoryProvider != null
@@ -694,8 +812,23 @@ class AppUpdateService {
       await updatesDir.create(recursive: true);
     }
 
+    // Remove stale previous installers/partial files to avoid cache bloat.
+    await for (final entity in updatesDir.list()) {
+      if (entity is File) {
+        try {
+          await entity.delete();
+        } catch (_) {}
+      }
+    }
+
     final rawBaseName = asset.name.split(RegExp(r'[\\/]')).last;
     final safeFileName = rawBaseName.replaceAll(RegExp(r'[^\w.\-]'), '_');
+    if (safeFileName.isEmpty ||
+        safeFileName == '.' ||
+        safeFileName == '..' ||
+        !safeFileName.toLowerCase().endsWith('.apk')) {
+      throw const AppUpdateException('Invalid release APK filename.');
+    }
     final targetFile = File(
       '${updatesDir.path}${Platform.pathSeparator}$safeFileName',
     );
@@ -705,7 +838,7 @@ class AppUpdateService {
       await partFile.delete();
     }
 
-    final request = http.Request('GET', Uri.parse(asset.downloadUrl))
+    final request = http.Request('GET', downloadUri)
       ..headers.addAll(const {
         'Accept': 'application/octet-stream',
         'User-Agent': 'nix-app-updater',
@@ -726,6 +859,13 @@ class AppUpdateService {
       throw AppUpdateException('Download failed: ${e.message}');
     }
 
+    final finalUri = streamedResponse.request?.url;
+    if (finalUri != null && !isTrustedDownloadUrl(finalUri)) {
+      throw const AppUpdateException(
+        'Security check failed: redirect pointed to an untrusted host.',
+      );
+    }
+
     if (streamedResponse.statusCode < 200 || streamedResponse.statusCode >= 300) {
       throw AppUpdateException(
         'Failed to download APK (HTTP ${streamedResponse.statusCode}).',
@@ -739,6 +879,8 @@ class AppUpdateService {
 
     var receivedBytes = 0;
     final sink = partFile.openWrite();
+    final digestAccumulator = _DigestAccumulator();
+    final hashSink = sha256.startChunkedConversion(digestAccumulator);
     var keepPartFile = false;
 
     try {
@@ -748,6 +890,7 @@ class AppUpdateService {
           throw const AppUpdateCancelledException();
         }
         sink.add(chunk);
+        hashSink.add(chunk);
         receivedBytes += chunk.length;
         final progress = (totalBytes != null && totalBytes > 0)
             ? (receivedBytes / totalBytes).clamp(0.0, 1.0)
@@ -759,6 +902,7 @@ class AppUpdateService {
         throw const AppUpdateCancelledException();
       }
 
+      hashSink.close();
       await sink.flush();
       await sink.close();
 
@@ -769,6 +913,13 @@ class AppUpdateService {
       if (asset.sizeBytes > 0 && receivedBytes != asset.sizeBytes) {
         throw AppUpdateException(
           'Incomplete APK download ($receivedBytes of ${asset.sizeBytes} bytes).',
+        );
+      }
+
+      final computedSha256 = digestAccumulator.value?.toString().toLowerCase();
+      if (computedSha256 == null || computedSha256 != expectedSha256) {
+        throw const AppUpdateException(
+          'Security check failed: downloaded APK checksum mismatch.',
         );
       }
 
@@ -821,7 +972,9 @@ class AppUpdateService {
 
   Future<bool> openReleaseInBrowser(String url) async {
     final uri = Uri.tryParse(url);
-    if (uri == null) return false;
+    if (uri == null || !isTrustedGitHubWebUrl(uri)) {
+      return false;
+    }
 
     if (_urlLauncher != null) {
       return _urlLauncher(uri);
@@ -840,4 +993,16 @@ class AppUpdateService {
       _client.close();
     }
   }
+}
+
+class _DigestAccumulator implements Sink<Digest> {
+  Digest? value;
+
+  @override
+  void add(Digest data) {
+    value = data;
+  }
+
+  @override
+  void close() {}
 }
