@@ -4,7 +4,7 @@ import 'package:nix/core/motion.dart';
 
 /// A premium, bespoke slider widget for Nix music player.
 /// Used for both Sleep Timer and Playback Speed to ensure visual consistency.
-class NixSlider extends StatelessWidget {
+class NixSlider extends StatefulWidget {
   final double value;
   final double min;
   final double max;
@@ -23,20 +23,52 @@ class NixSlider extends StatelessWidget {
   });
 
   @override
+  State<NixSlider> createState() => _NixSliderState();
+}
+
+class _NixSliderState extends State<NixSlider> {
+  final TextPainter _cachedLabelPainter = TextPainter(
+    textDirection: TextDirection.ltr,
+  );
+  String? _lastLabel;
+  Color? _lastTextColor;
+
+  void _ensureLabelLayout(Color textColor) {
+    if (_lastLabel == widget.label && _lastTextColor == textColor) return;
+    _lastLabel = widget.label;
+    _lastTextColor = textColor;
+    _cachedLabelPainter.text = TextSpan(
+      text: widget.label,
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.bold,
+        color: textColor,
+      ),
+    );
+    _cachedLabelPainter.layout();
+  }
+
+  @override
+  void dispose() {
+    _cachedLabelPainter.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    _ensureLabelLayout(colorScheme.onPrimary);
 
     return SingleMotionBuilder(
-      value: value,
+      value: widget.value,
       motion: NixSprings.smooth,
       builder: (context, animatedValue, child) {
         return SliderTheme(
           data: SliderTheme.of(context).copyWith(
             trackHeight: 2.5,
             thumbShape: _NixThumbShape(
-              label: label,
+              labelPainter: _cachedLabelPainter,
               color: colorScheme.primary,
-              textColor: colorScheme.onPrimary,
             ),
             overlayShape: SliderComponentShape.noOverlay,
             activeTrackColor: colorScheme.primary,
@@ -45,15 +77,16 @@ class NixSlider extends StatelessWidget {
             trackShape: const RoundedRectSliderTrackShape(),
           ),
           child: Slider(
-            value: animatedValue.clamp(min, max),
-            min: min,
-            max: max,
-            divisions: divisions,
+            value: animatedValue.clamp(widget.min, widget.max),
+            min: widget.min,
+            max: widget.max,
+            divisions: widget.divisions,
             onChanged: (val) {
-              if ((val - value).abs() > (max - min) / 100) {
+              if ((val - widget.value).abs() >
+                  (widget.max - widget.min) / 100) {
                 HapticFeedback.selectionClick();
               }
-              onChanged(val);
+              widget.onChanged(val);
             },
           ),
         );
@@ -63,14 +96,12 @@ class NixSlider extends StatelessWidget {
 }
 
 class _NixThumbShape extends SliderComponentShape {
-  final String label;
+  final TextPainter labelPainter;
   final Color color;
-  final Color textColor;
 
   const _NixThumbShape({
-    required this.label,
+    required this.labelPainter,
     required this.color,
-    required this.textColor,
   });
 
   @override
@@ -95,34 +126,17 @@ class _NixThumbShape extends SliderComponentShape {
   }) {
     final Canvas canvas = context.canvas;
 
-    // Use curved animation for smoother scaling effect
-    final scaleAnimation = CurvedAnimation(
-      parent: activationAnimation,
-      curve: NixCurves.bouncing,
+    final double curvedT = NixCurves.bouncing.transform(
+      activationAnimation.value.clamp(0.0, 1.0),
     );
-
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.fill;
 
-    final textPainter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: textColor,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    );
-    textPainter.layout();
-
-    final thumbWidth = textPainter.width + 24;
+    final thumbWidth = this.labelPainter.width + 24;
     const thumbHeight = 22.0;
 
-    // Apply scale transformation based on activation (touch)
-    final scale = 1.0 + (scaleAnimation.value * 0.15);
+    final scale = 1.0 + (curvedT * 0.15);
     final width = thumbWidth * scale;
     final height = thumbHeight * scale;
 
@@ -132,13 +146,12 @@ class _NixThumbShape extends SliderComponentShape {
     );
     canvas.drawRRect(rrect, paint);
 
-    // Draw the text inside the thumb, also scaled
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.scale(scale);
-    textPainter.paint(
+    this.labelPainter.paint(
       canvas,
-      Offset(-textPainter.width / 2, -textPainter.height / 2),
+      Offset(-this.labelPainter.width / 2, -this.labelPainter.height / 2),
     );
     canvas.restore();
   }

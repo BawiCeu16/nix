@@ -12,7 +12,8 @@ class SleepTimerProvider extends ChangeNotifier {
 
   /// Starts a sleep timer for the given [duration].
   void setTimer(Duration duration, CurrentMusicProvider music) {
-    cancel();
+    _timer?.cancel();
+    _timer = null;
     _remainingTime = duration;
     notifyListeners();
 
@@ -33,6 +34,7 @@ class SleepTimerProvider extends ChangeNotifier {
 
   /// Cancels the current sleep timer.
   void cancel() {
+    if (_timer == null && _remainingTime == null) return;
     _timer?.cancel();
     _timer = null;
     _remainingTime = null;

@@ -36,6 +36,9 @@ class NixPlaylistCover extends StatelessWidget {
 
       final trackCount = playlist.tracks.length;
 
+      final double splitExtent = size * 0.65;
+      final double gridExtent = size * 0.5;
+
       // Layout for 2 Tracks: 50/50 Vertical Split (Side-by-Side)
       if (trackCount == 2) {
         final displayTracks = uniqueAlbumTracks.length >= 2
@@ -56,6 +59,7 @@ class NixPlaylistCover extends StatelessWidget {
                 child: NixArtwork(
                   id: displayTracks[0].id,
                   borderRadius: BorderRadius.zero,
+                  cacheExtent: splitExtent,
                 ),
               ),
               const SizedBox(width: 1.5),
@@ -63,6 +67,7 @@ class NixPlaylistCover extends StatelessWidget {
                 child: NixArtwork(
                   id: displayTracks[1].id,
                   borderRadius: BorderRadius.zero,
+                  cacheExtent: splitExtent,
                 ),
               ),
             ],
@@ -91,6 +96,7 @@ class NixPlaylistCover extends StatelessWidget {
                 child: NixArtwork(
                   id: displayTracks[0].id,
                   borderRadius: BorderRadius.zero,
+                  cacheExtent: splitExtent,
                 ),
               ),
               const SizedBox(width: 1.5),
@@ -101,6 +107,7 @@ class NixPlaylistCover extends StatelessWidget {
                       child: NixArtwork(
                         id: displayTracks[1].id,
                         borderRadius: BorderRadius.zero,
+                        cacheExtent: gridExtent,
                       ),
                     ),
                     const SizedBox(height: 1.5),
@@ -108,6 +115,7 @@ class NixPlaylistCover extends StatelessWidget {
                       child: NixArtwork(
                         id: displayTracks[2].id,
                         borderRadius: BorderRadius.zero,
+                        cacheExtent: gridExtent,
                       ),
                     ),
                   ],
@@ -140,6 +148,7 @@ class NixPlaylistCover extends StatelessWidget {
                     child: NixArtwork(
                       id: gridTracks[0].id,
                       borderRadius: BorderRadius.zero,
+                      cacheExtent: gridExtent,
                     ),
                   ),
                   const SizedBox(width: 1.5),
@@ -147,6 +156,7 @@ class NixPlaylistCover extends StatelessWidget {
                     child: NixArtwork(
                       id: gridTracks[1].id,
                       borderRadius: BorderRadius.zero,
+                      cacheExtent: gridExtent,
                     ),
                   ),
                 ],
@@ -160,6 +170,7 @@ class NixPlaylistCover extends StatelessWidget {
                     child: NixArtwork(
                       id: gridTracks[2].id,
                       borderRadius: BorderRadius.zero,
+                      cacheExtent: gridExtent,
                     ),
                   ),
                   const SizedBox(width: 1.5),
@@ -167,6 +178,7 @@ class NixPlaylistCover extends StatelessWidget {
                     child: NixArtwork(
                       id: gridTracks[3].id,
                       borderRadius: BorderRadius.zero,
+                      cacheExtent: gridExtent,
                     ),
                   ),
                 ],

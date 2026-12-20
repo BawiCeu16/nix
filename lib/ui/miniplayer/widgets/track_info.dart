@@ -337,7 +337,9 @@ class _TrackInfoState extends State<TrackInfo> {
                                   child: Transform.translate(
                                     offset: Offset(slideSpan, 0),
                                     child: Opacity(
-                                      opacity: incomingOpacity,
+                                      opacity: incomingOpacity >= 0.999
+                                          ? 1.0
+                                          : incomingOpacity,
                                       child: buildFittedInfo(nextTrack),
                                     ),
                                   ),
@@ -347,7 +349,9 @@ class _TrackInfoState extends State<TrackInfo> {
                                   child: Transform.translate(
                                     offset: Offset(-slideSpan, 0),
                                     child: Opacity(
-                                      opacity: incomingOpacity,
+                                      opacity: incomingOpacity >= 0.999
+                                          ? 1.0
+                                          : incomingOpacity,
                                       child: buildFittedInfo(previousTrack),
                                     ),
                                   ),
@@ -356,7 +360,9 @@ class _TrackInfoState extends State<TrackInfo> {
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: Opacity(
-                                    opacity: currentOpacity,
+                                    opacity: currentOpacity >= 0.999
+                                        ? 1.0
+                                        : currentOpacity,
                                     child: buildFittedInfo(effectiveTrack),
                                   ),
                                 ),
@@ -368,7 +374,9 @@ class _TrackInfoState extends State<TrackInfo> {
                       if (hasTrailingSlot)
                         widget.showLyricsButton
                             ? Opacity(
-                                opacity: widget.data.opacity,
+                                opacity: widget.data.opacity >= 0.999
+                                    ? 1.0
+                                    : widget.data.opacity,
                                 child: SizedBox(
                                   width: lyricsBtnW,
                                   child: TrackInfo.buildLyricsIconButton(
@@ -491,7 +499,9 @@ class _TrackInfoState extends State<TrackInfo> {
                                       child: Transform.translate(
                                         offset: Offset(widget.sMaxOffset, 0),
                                         child: Opacity(
-                                          opacity: incomingOpacity,
+                                          opacity: incomingOpacity >= 0.999
+                                              ? 1.0
+                                              : incomingOpacity,
                                           child: _buildSingleTrackInfo(
                                             context,
                                             nextTrack,
@@ -506,7 +516,9 @@ class _TrackInfoState extends State<TrackInfo> {
                                       child: Transform.translate(
                                         offset: Offset(-widget.sMaxOffset, 0),
                                         child: Opacity(
-                                          opacity: incomingOpacity,
+                                          opacity: incomingOpacity >= 0.999
+                                              ? 1.0
+                                              : incomingOpacity,
                                           child: _buildSingleTrackInfo(
                                             context,
                                             previousTrack,
@@ -518,7 +530,9 @@ class _TrackInfoState extends State<TrackInfo> {
                                   // 3. Current Track Info
                                   Positioned.fill(
                                     child: Opacity(
-                                      opacity: currentOpacity,
+                                      opacity: currentOpacity >= 0.999
+                                          ? 1.0
+                                          : currentOpacity,
                                       child: _buildSingleTrackInfo(
                                         context,
                                         effectiveTrack,
@@ -529,9 +543,11 @@ class _TrackInfoState extends State<TrackInfo> {
                               ),
                             ),
                           ),
-                          if (widget.data.opacity > 0.01)
+                          if (widget.data.opacity > 0.001)
                             Opacity(
-                              opacity: widget.data.opacity,
+                              opacity: widget.data.opacity >= 0.999
+                                  ? 1.0
+                                  : widget.data.opacity,
                               child: SizedBox(
                                 width: 40.0 * widget.data.opacity,
                                 child: TrackInfo.buildLyricsIconButton(

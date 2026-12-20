@@ -16,6 +16,7 @@ class NixCustomizableCDWidget extends StatelessWidget {
   final bool resetRotation;
   final double rotateSpeed;
   final VoidCallback? onTap;
+  final bool enableMotion;
 
   const NixCustomizableCDWidget({
     super.key,
@@ -30,10 +31,73 @@ class NixCustomizableCDWidget extends StatelessWidget {
     this.resetRotation = false,
     this.rotateSpeed = 1.0,
     this.onTap,
+    this.enableMotion = true,
   });
 
   @override
   Widget build(BuildContext context) {
+    final Widget jewelCaseShell = RepaintBoundary(
+      child: IgnorePointer(
+        ignoring: state == CDCoverState.fullDisc,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 12,
+                offset: const Offset(4, 4),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Stack(
+              children: [
+                Positioned.fill(child: coverImage),
+                const Positioned.fill(child: _TextureOverlay(type: 'cover')),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final Widget coverLayer = !enableMotion
+        ? jewelCaseShell
+        : SingleMotionBuilder(
+            value: (splitWhenHalfOpen && state == CDCoverState.halfOpen)
+                ? -0.28
+                : 0.0,
+            motion: NixSprings.artworkMorph,
+            builder: (context, coverSlide, child) {
+              return FractionalTranslation(
+                translation: Offset(coverSlide, 0),
+                child: child,
+              );
+            },
+            child: SingleMotionBuilder(
+              value: state == CDCoverState.fullDisc ? 0.0 : 1.0,
+              motion: NixSprings.effectsDefault,
+              builder: (context, coverOpacity, child) {
+                final clamped = coverOpacity.clamp(0.0, 1.0);
+                return Opacity(
+                  opacity: clamped >= 0.999 ? 1.0 : clamped,
+                  child: child,
+                );
+              },
+              child: SingleMotionBuilder(
+                value: state == CDCoverState.fullDisc ? 0.8 : 1.0,
+                motion: NixSprings.artworkMorph,
+                builder: (context, coverScale, child) {
+                  return Transform.scale(scale: coverScale, child: child);
+                },
+                child: jewelCaseShell,
+              ),
+            ),
+          );
+
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
@@ -43,17 +107,38 @@ class NixCustomizableCDWidget extends StatelessWidget {
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            // CD Disc Layer: omit hidden disc clip/shaders entirely when jewel case is closed
-            if (state != CDCoverState.closed)
+            // CD Disc Layer: omit hidden disc clip/shaders on static closed cards
+            if (enableMotion || state != CDCoverState.closed)
               SingleMotionBuilder(
                 value: state == CDCoverState.halfOpen
                     ? (splitWhenHalfOpen ? 0.28 : 0.55)
-                    : 0.0,
+                    : (state == CDCoverState.closed ? -2 / size : 0.0),
                 motion: NixSprings.artworkMorph,
                 builder: (context, slideFraction, child) {
+                  final double shadowAlpha = state == CDCoverState.fullDisc
+                      ? 0.28
+                      : (((slideFraction.abs() - 0.02) / 0.26).clamp(0.0, 1.0) *
+                            0.28);
                   return FractionalTranslation(
                     translation: Offset(slideFraction, 0),
-                    child: child,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: shadowAlpha > 0.001
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: shadowAlpha,
+                                  ),
+                                  blurRadius: 16,
+                                  spreadRadius: 2,
+                                  offset: const Offset(6, 6),
+                                ),
+                              ]
+                            : const [],
+                      ),
+                      child: child,
+                    ),
                   );
                 },
                 child: SingleMotionBuilder(
@@ -62,29 +147,16 @@ class NixCustomizableCDWidget extends StatelessWidget {
                   builder: (context, discScale, child) {
                     return Transform.scale(scale: discScale, child: child);
                   },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.28),
-                          blurRadius: 16,
-                          spreadRadius: 2,
-                          offset: const Offset(6, 6),
-                        ),
-                      ],
-                    ),
-                    child: _SpinningDiscWrapper(
-                      isSpinning: isSpinning,
-                      resetRotation: resetRotation,
-                      rotateSpeed: rotateSpeed,
-                      baseRotationOffset: rotationAngle,
-                      child: RepaintBoundary(
-                        child: _DiscWithTexture(
-                          size: size,
-                          image: discImage,
-                          seedId: seedId,
-                        ),
+                  child: _SpinningDiscWrapper(
+                    isSpinning: isSpinning,
+                    resetRotation: resetRotation,
+                    rotateSpeed: rotateSpeed,
+                    baseRotationOffset: rotationAngle,
+                    child: RepaintBoundary(
+                      child: _DiscWithTexture(
+                        size: size,
+                        image: discImage,
+                        seedId: seedId,
                       ),
                     ),
                   ),
@@ -92,64 +164,7 @@ class NixCustomizableCDWidget extends StatelessWidget {
               ),
 
             // Cover Layer (Jewel Case)
-            SingleMotionBuilder(
-              value: (splitWhenHalfOpen && state == CDCoverState.halfOpen)
-                  ? -0.28
-                  : 0.0,
-              motion: NixSprings.artworkMorph,
-              builder: (context, coverSlide, child) {
-                return FractionalTranslation(
-                  translation: Offset(coverSlide, 0),
-                  child: child,
-                );
-              },
-              child: SingleMotionBuilder(
-                value: state == CDCoverState.fullDisc ? 0.0 : 1.0,
-                motion: NixSprings.effectsDefault,
-                builder: (context, coverOpacity, child) {
-                  return Opacity(
-                    opacity: coverOpacity.clamp(0.0, 1.0),
-                    child: child,
-                  );
-                },
-                child: SingleMotionBuilder(
-                  value: state == CDCoverState.fullDisc ? 0.8 : 1.0,
-                  motion: NixSprings.artworkMorph,
-                  builder: (context, coverScale, child) {
-                    return Transform.scale(scale: coverScale, child: child);
-                  },
-                  child: RepaintBoundary(
-                    child: IgnorePointer(
-                      ignoring: state == CDCoverState.fullDisc,
-                      child: Container(
-                        width: size,
-                        height: size,
-                        decoration: BoxDecoration(
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.25),
-                              blurRadius: 12,
-                              offset: const Offset(4, 4),
-                            ),
-                          ],
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: Stack(
-                            children: [
-                              Positioned.fill(child: coverImage),
-                              const Positioned.fill(
-                                child: _TextureOverlay(type: 'cover'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            coverLayer,
           ],
         ),
       ),
@@ -421,10 +436,13 @@ class _SpinningDiscWrapperState extends State<_SpinningDiscWrapper>
 
   void _safeAnimateBack() {
     final c = _controller;
-    if (c != null && c.value > 0.0) {
+    if (c != null && c.value > 0.0 && c.value < 1.0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          c.animateWithMotion(NixSprings.smooth, target: 0.0);
+          c.animateWithMotion(
+            NixSprings.smooth,
+            target: c.value > 0.5 ? 1.0 : 0.0,
+          );
         }
       });
     }

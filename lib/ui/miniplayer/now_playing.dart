@@ -52,16 +52,17 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
   }
 
   void _syncDimensions() {
-    final media = MediaQuery.of(context);
-    final bool isLandscape = media.size.width > media.size.height;
+    final Size screenSize = MediaQuery.sizeOf(context);
+    final EdgeInsets padding = MediaQuery.paddingOf(context);
+    final bool isLandscape = screenSize.width > screenSize.height;
     final double effectiveNavBarHeight =
         widget.navBarHeight ?? (isLandscape ? 0.0 : 80.0);
     final double effectiveNavRailWidth =
         widget.navRailWidth ?? (isLandscape ? 80.0 : 0.0);
 
     _controller.updateDimensions(
-      screenSize: media.size,
-      topInset: media.padding.top,
+      screenSize: screenSize,
+      topInset: padding.top,
       bottomInset: widget.bottomInset,
       navBarHeight: effectiveNavBarHeight,
       navRailWidth: effectiveNavRailWidth,
@@ -92,504 +93,397 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
-    final showMiniplayerShadow = settings.showMiniplayerShadow;
-    final miniplayerShadowStyle = settings.miniplayerShadowStyle;
-    final miniplayerShadowOpacity = settings.miniplayerShadowOpacity;
+    final shadowSettings = context
+        .select<
+          SettingsProvider,
+          ({
+            bool showShadow,
+            MiniplayerShadowStyle shadowStyle,
+            double shadowOpacity,
+          })
+        >(
+          (s) => (
+            showShadow: s.showMiniplayerShadow,
+            shadowStyle: s.miniplayerShadowStyle,
+            shadowOpacity: s.miniplayerShadowOpacity,
+          ),
+        );
+    final showMiniplayerShadow = shadowSettings.showShadow;
+    final miniplayerShadowStyle = shadowSettings.shadowStyle;
+    final miniplayerShadowOpacity = shadowSettings.shadowOpacity;
     final Color onSecondary = Theme.of(
       context,
     ).colorScheme.onSecondaryContainer;
-    final Size screenSize = MediaQuery.of(context).size;
+    final Size screenSize = MediaQuery.sizeOf(context);
     final bool isLandscape = screenSize.width > screenSize.height;
 
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        return Listener(
-          onPointerDown: (event) => _controller.onPointerDown(event),
-          onPointerMove: (event) => _controller.onPointerMove(event, context),
-          onPointerUp: (event) => _controller.onPointerUp(event, context),
-          onPointerCancel: (event) =>
-              _controller.onPointerCancel(event, context),
-          child: GestureDetector(
-            onTap: () => _controller.onTap(context),
-            onVerticalDragUpdate: (details) =>
-                _controller.onVerticalDragUpdate(details, context),
-            onVerticalDragEnd: (details) =>
-                _controller.onVerticalDragEnd(details, context),
-            onHorizontalDragStart: (details) =>
-                _controller.onHorizontalDragStart(details, context),
-            onHorizontalDragUpdate: (details) =>
-                _controller.onHorizontalDragUpdate(details, context),
-            onHorizontalDragEnd: (details) =>
-                _controller.onHorizontalDragEnd(details, context),
-            onHorizontalDragCancel: () => _controller.onHorizontalDragCancel(),
-            child: AnimatedBuilder(
-              animation: Listenable.merge([
-                widget.animation,
-                _controller.sAnim,
-                _controller.swipeFadeAnim,
-              ]),
-              builder: (context, child) {
-                final data = _controller.calculateAnimationData(
-                  widget.animation.value,
-                );
+    return Listener(
+      onPointerDown: (event) => _controller.onPointerDown(event),
+      onPointerMove: (event) => _controller.onPointerMove(event, context),
+      onPointerUp: (event) => _controller.onPointerUp(event, context),
+      onPointerCancel: (event) => _controller.onPointerCancel(event, context),
+      child: GestureDetector(
+        onTap: () => _controller.onTap(context),
+        onVerticalDragUpdate: (details) =>
+            _controller.onVerticalDragUpdate(details, context),
+        onVerticalDragEnd: (details) =>
+            _controller.onVerticalDragEnd(details, context),
+        onHorizontalDragStart: (details) =>
+            _controller.onHorizontalDragStart(details, context),
+        onHorizontalDragUpdate: (details) =>
+            _controller.onHorizontalDragUpdate(details, context),
+        onHorizontalDragEnd: (details) =>
+            _controller.onHorizontalDragEnd(details, context),
+        onHorizontalDragCancel: () => _controller.onHorizontalDragCancel(),
+        child: AnimatedBuilder(
+          animation: widget.animation,
+          builder: (context, child) {
+            final data = _controller.calculateAnimationData(
+              widget.animation.value,
+            );
 
-                if (!isLandscape) {
-                  return Stack(
-                    children: [
-                      // Background component of the player
-                    Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Transform.translate(
-                        offset: Offset(0, data.bottomOffset),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal:
-                                12 *
-                                (1 - data.clampedProgress * 10 + 9).clamp(0, 1),
-                            vertical: 12 * data.inverseClampedProgress,
-                          ),
-                          child: SingleMotionBuilder(
-                            value: (showMiniplayerShadow &&
-                                    miniplayerShadowStyle !=
-                                        MiniplayerShadowStyle.expressive)
-                                ? miniplayerShadowOpacity
-                                : 0.0,
-                            motion: NixSprings.effectsDefault,
-                            builder: (context, shadowAnim, _) {
-                              final double effectiveShadowFactor =
-                                  shadowAnim.clamp(0.0, 1.0) *
-                                  data.inverseClampedProgress;
-                              final bool hasShadow =
-                                  effectiveShadowFactor > 0.001;
-                              final bool isDark =
-                                  Theme.of(context).brightness ==
-                                      Brightness.dark;
-                              final double baseAlpha = isDark ? 0.2 : 0.08;
-                              final double finalShadowAlpha =
-                                  (baseAlpha * effectiveShadowFactor)
-                                      .clamp(0.0, 1.0);
-
-                              return Container(
-                                height: rangeProgress(
-                                  a: 82.0,
-                                  b: data.panelHeight,
-                                  c: data.progress.clamp(0, 3),
-                                ),
-                                width: double.infinity,
-                                decoration: BoxDecoration(
-                                  borderRadius: data.borderRadius,
-                                  color: Theme.of(context).colorScheme.surface,
-                                  boxShadow: hasShadow
-                                      ? [
-                                          BoxShadow(
-                                            color: Colors.black.withValues(
-                                              alpha: finalShadowAlpha,
-                                            ),
-                                            blurRadius: 15,
-                                            offset: const Offset(0, 4),
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                              );
-                            },
-                          ),
+            if (!isLandscape) {
+              return Stack(
+                children: [
+                  // Background component of the player
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Transform.translate(
+                      offset: Offset(0, data.bottomOffset),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal:
+                              12 *
+                              (1 - data.clampedProgress * 10 + 9).clamp(0, 1),
+                          vertical: 12 * data.inverseClampedProgress,
                         ),
-                      ),
-                    ),
-                    // Horizontal top bar
-                    if (data.topRowOpacity > 0.0)
-                      TopBar(
-                        topRowOpacity: data.topRowOpacity,
-                        bounceProgressValue: data.bounceProgress,
-                        onSecondary: onSecondary,
-                        onSnapToMini: () => _controller.snapToMini(context),
-                      ),
-                    // Queue access button
-                    AnimatedBuilder(
-                      animation: _controller.lyricsAnim,
-                      builder: (context, child) {
-                        return Offstage(
-                          offstage: data.opacity == 0.0,
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: Opacity(
-                              opacity:
-                                  (data.opacity *
-                                          (1 - _controller.lyricsAnim.value))
-                                      .clamp(0.0, 1.0),
-                              child: Transform.translate(
-                                offset: Offset(
-                                  0,
-                                  -100 * data.inverseProgress +
-                                      (100 * _controller.lyricsAnim.value),
-                                ),
-                                child: Align(
-                                  alignment: Alignment.bottomRight,
-                                  child: SafeArea(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14.0,
-                                        vertical: 8.0,
-                                      ),
-                                      child: IconButton(
-                                        onPressed: () =>
-                                            _controller.snapToQueue(context),
-                                        icon: const Icon(
-                                          FlutterRemix.play_list_line,
-                                          size: 24.0,
-                                        ),
-                                        color: onSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    // Action controls (Shuffle, Favorite, Repeat)
-                    AnimatedBuilder(
-                      animation: _controller.lyricsAnim,
-                      builder: (context, child) {
-                        return Offstage(
-                          offstage: data.opacity == 0.0,
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: Opacity(
-                              opacity:
-                                  (data.opacity *
-                                          (1 - _controller.lyricsAnim.value))
-                                      .clamp(0.0, 1.0),
-                              child: Transform.translate(
-                                offset: Offset(
-                                  0,
-                                  -100 * data.inverseProgress +
-                                      (100 * _controller.lyricsAnim.value),
-                                ),
-                                child: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: SafeArea(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 8.0,
-                                      ),
-                                      child: Consumer<CurrentMusicProvider>(
-                                        builder: (context, music, _) {
-                                          return ValueListenableBuilder<
-                                            Box<int>
-                                          >(
-                                            valueListenable: Hive.box<int>(
-                                              HiveKeys.favoritesBox,
-                                            ).listenable(),
-                                            builder: (context, box, _) {
-                                              final track = music.currentTrack;
-                                              final isFavorite =
-                                                  track != null &&
-                                                  box.containsKey(track.id);
-                                              final selectedIndices = <int>{
-                                                if (music.isShuffleEnabled) 0,
-                                                if (isFavorite) 1,
-                                                if (music.isRepeatEnabled) 2,
-                                              };
+                        child: SingleMotionBuilder(
+                          value:
+                              (showMiniplayerShadow &&
+                                  miniplayerShadowStyle !=
+                                      MiniplayerShadowStyle.expressive)
+                              ? miniplayerShadowOpacity
+                              : 0.0,
+                          motion: NixSprings.effectsDefault,
+                          builder: (context, shadowAnim, _) {
+                            final double effectiveShadowFactor =
+                                shadowAnim.clamp(0.0, 1.0) *
+                                data.inverseClampedProgress;
+                            final bool hasShadow =
+                                effectiveShadowFactor > 0.001;
+                            final bool isDark =
+                                Theme.of(context).brightness == Brightness.dark;
+                            final double baseAlpha = isDark ? 0.2 : 0.08;
+                            final double finalShadowAlpha =
+                                (baseAlpha * effectiveShadowFactor).clamp(
+                                  0.0,
+                                  1.0,
+                                );
 
-                                              return M3EToggleButtonGroup(
-                                                type: M3EButtonGroupType
-                                                    .connected,
-                                                style: M3EButtonStyle.tonal,
-                                                size: M3EButtonSize.custom(
-                                                  height: 45,
-                                                ),
-                                                decoration:
-                                                    M3EToggleButtonDecoration.styleFrom(
-                                                      foregroundColor:
-                                                          onSecondary,
-                                                      checkedForegroundColor:
-                                                          Theme.of(
-                                                            context,
-                                                          ).colorScheme.primary,
-                                                      backgroundColor:
-                                                          Theme.of(context)
-                                                              .colorScheme
-                                                              .surfaceContainer
-                                                              .withValues(
-                                                                alpha: 1,
-                                                              ),
-                                                      checkedBackgroundColor:
-                                                          Theme.of(context)
-                                                              .colorScheme
-                                                              .primaryContainer,
-                                                    ),
-                                                selectedIndices:
-                                                    selectedIndices,
-                                                onSelectedIndicesChanged:
-                                                    (newIndices) {
-                                                      if (newIndices.contains(
-                                                            0,
-                                                          ) !=
-                                                          music
-                                                              .isShuffleEnabled) {
-                                                        music.toggleShuffle();
-                                                      }
-                                                      if (newIndices.contains(
-                                                            1,
-                                                          ) !=
-                                                          isFavorite) {
-                                                        if (track != null) {
-                                                          music.customAction(
-                                                            'favorite',
-                                                          );
-                                                        }
-                                                      }
-                                                      if (newIndices.contains(
-                                                            2,
-                                                          ) !=
-                                                          music
-                                                              .isRepeatEnabled) {
-                                                        music.toggleRepeat();
-                                                      }
-                                                    },
-                                                actions: [
-                                                  M3EToggleButtonGroupAction(
-                                                    icon: const Icon(
-                                                      FlutterRemix.shuffle_line,
-                                                      size: 20.0,
-                                                    ),
-                                                    checkedIcon: Icon(
-                                                      FlutterRemix.shuffle_line,
-                                                      size: 20.0,
-                                                      color: Theme.of(
-                                                        context,
-                                                      ).colorScheme.primary,
-                                                    ),
-                                                    tooltip: 'Shuffle',
-                                                  ),
-                                                  M3EToggleButtonGroupAction(
-                                                    icon: const Icon(
-                                                      FlutterRemix.heart_3_line,
-                                                      size: 20.0,
-                                                    ),
-                                                    checkedIcon: Icon(
-                                                      FlutterRemix.heart_3_fill,
-                                                      size: 20.0,
-                                                      color: Theme.of(
-                                                        context,
-                                                      ).colorScheme.primary,
-                                                    ),
-                                                    tooltip: 'Favorite',
-                                                    width: 62,
-                                                  ),
-                                                  M3EToggleButtonGroupAction(
-                                                    icon: const Icon(
-                                                      FlutterRemix
-                                                          .repeat_2_line,
-                                                      size: 20.0,
-                                                    ),
-                                                    checkedIcon: Icon(
-                                                      music.isRepeatOne
-                                                          ? FlutterRemix
-                                                                .repeat_one_line
-                                                          : FlutterRemix
-                                                                .repeat_2_line,
-                                                      size: 20.0,
-                                                      color: Theme.of(
-                                                        context,
-                                                      ).colorScheme.primary,
-                                                    ),
-                                                    tooltip: 'Repeat',
-                                                  ),
-                                                ],
-                                              );
-                                            },
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                            return Container(
+                              height: rangeProgress(
+                                a: 82.0,
+                                b: data.panelHeight,
+                                c: data.progress.clamp(0, 3),
                               ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    // Audio output button (BottomLeft)
-                    // AnimatedBuilder(
-                    //   animation: _controller.lyricsAnim,
-                    //   builder: (context, child) {
-                    //     return Offstage(
-                    //       offstage: data.opacity == 0.0,
-                    //       child: Material(
-                    //         type: MaterialType.transparency,
-                    //         child: Opacity(
-                    //           opacity:
-                    //               (data.opacity *
-                    //                       (1 - _controller.lyricsAnim.value))
-                    //                   .clamp(0.0, 1.0),
-                    //           child: Transform.translate(
-                    //             offset: Offset(
-                    //               0,
-                    //               -100 * data.inverseProgress +
-                    //                   (100 * _controller.lyricsAnim.value),
-                    //             ),
-                    //             child: Align(
-                    //               alignment: Alignment.bottomLeft,
-                    //               child: SafeArea(
-                    //                 child: Padding(
-                    //                   padding: const EdgeInsets.symmetric(
-                    //                     horizontal: 16.0,
-                    //                     vertical: 14.0,
-                    //                   ),
-                    //                   child: AudioOutputButton(
-                    //                     onSecondary: onSecondary,
-                    //                   ),
-                    //                 ),
-                    //               ),
-                    //             ),
-                    //           ),
-                    //         ),
-                    //       ),
-                    //     );
-                    //   },
-                    // ),
-                    // Lyrics section
-                    AnimatedBuilder(
-                      animation: _controller.lyricsAnim,
-                      builder: (context, _) {
-                        return Selector<CurrentMusicProvider, Track?>(
-                          selector: (_, p) => p.currentTrack,
-                          builder: (context, track, _) {
-                            return LyricsSection(
-                              lyricsAnim: _controller.lyricsAnim,
-                              data: data,
-                              maxOffset: _controller.maxOffset,
-                              topInset: _controller.topInset,
-                              bottomInset: _controller.bottomInset,
-                              track: track,
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                borderRadius: data.borderRadius,
+                                color: Theme.of(context).colorScheme.surface,
+                                boxShadow: hasShadow
+                                    ? [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: finalShadowAlpha,
+                                          ),
+                                          blurRadius: 15,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ]
+                                    : null,
+                              ),
                             );
                           },
-                        );
-                      },
-                    ),
-                    //Track info and image:
-                    //Cutoff and dynamic linear edge fading (with fade in/out animation) are active when swipe to skip next and previous is triggered in the Miniplayer section only
-                    ClipRRect(
-                      clipBehavior:
-                          (data.clampedProgress <= 0.4 &&
-                                  _controller.isSwipingTrack)
-                              ? Clip.antiAlias
-                              : Clip.none,
-                      clipper: MiniplayerContainerClipper(
-                        data: data,
-                        screenSize: _controller.screenSize,
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 6.0,
-                          vertical: 4.0,
                         ),
                       ),
-                      child: SwipeFadeMask(
-                        enabled: data.clampedProgress <= 0.4 &&
-                            _controller.isSwipingTrack,
-                        fadeProgress: math.max(
-                          _controller.swipeFadeAnim.value,
-                          (_controller.sAnim.value.abs() * 3.0).clamp(0.0, 1.0),
+                    ),
+                  ),
+                  // Horizontal top bar
+                  if (data.topRowOpacity > 0.0)
+                    TopBar(
+                      topRowOpacity: data.topRowOpacity,
+                      bounceProgressValue: data.bounceProgress,
+                      onSecondary: onSecondary,
+                      onSnapToMini: () => _controller.snapToMini(context),
+                    ),
+                  // Queue access button (mounted only when visible)
+                  if (data.opacity > 0.001)
+                    AnimatedBuilder(
+                      animation: _controller.lyricsAnim,
+                      builder: (context, child) {
+                        final double qOpacity =
+                            (data.opacity * (1 - _controller.lyricsAnim.value))
+                                .clamp(0.0, 1.0);
+                        if (qOpacity <= 0.001) return const SizedBox.shrink();
+                        final Widget btn = Material(
+                          type: MaterialType.transparency,
+                          child: Transform.translate(
+                            offset: Offset(
+                              0,
+                              -100 * data.inverseProgress +
+                                  (100 * _controller.lyricsAnim.value),
+                            ),
+                            child: child,
+                          ),
+                        );
+                        return Opacity(
+                          opacity: qOpacity >= 0.999 ? 1.0 : qOpacity,
+                          child: btn,
+                        );
+                      },
+                      child: Align(
+                        alignment: Alignment.bottomRight,
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14.0,
+                              vertical: 8.0,
+                            ),
+                            child: IconButton(
+                              onPressed: () => _controller.snapToQueue(context),
+                              icon: const Icon(
+                                FlutterRemix.play_list_line,
+                                size: 24.0,
+                              ),
+                              color: onSecondary,
+                            ),
+                          ),
                         ),
-                        hPadding: 12.0 *
-                            (1 - data.clampedProgress * 10 + 9).clamp(
+                      ),
+                    ),
+                  // Action controls (Shuffle, Favorite, Repeat; mounted only when visible)
+                  if (data.opacity > 0.001)
+                    AnimatedBuilder(
+                      animation: _controller.lyricsAnim,
+                      builder: (context, child) {
+                        final double aOpacity =
+                            (data.opacity * (1 - _controller.lyricsAnim.value))
+                                .clamp(0.0, 1.0);
+                        if (aOpacity <= 0.001) return const SizedBox.shrink();
+                        final Widget row = Material(
+                          type: MaterialType.transparency,
+                          child: Transform.translate(
+                            offset: Offset(
+                              0,
+                              -100 * data.inverseProgress +
+                                  (100 * _controller.lyricsAnim.value),
+                            ),
+                            child: child,
+                          ),
+                        );
+                        return Opacity(
+                          opacity: aOpacity >= 0.999 ? 1.0 : aOpacity,
+                          child: row,
+                        );
+                      },
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8.0),
+                            child: _buildActionToggleGroup(
+                              context,
+                              onSecondary: onSecondary,
+                              height: 45,
+                              favoriteWidth: 62,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Audio output button (BottomLeft)
+                  // AnimatedBuilder(
+                  //   animation: _controller.lyricsAnim,
+                  //   builder: (context, child) {
+                  //     return Offstage(
+                  //       offstage: data.opacity == 0.0,
+                  //       child: Material(
+                  //         type: MaterialType.transparency,
+                  //         child: Opacity(
+                  //           opacity:
+                  //               (data.opacity *
+                  //                       (1 - _controller.lyricsAnim.value))
+                  //                   .clamp(0.0, 1.0),
+                  //           child: Transform.translate(
+                  //             offset: Offset(
+                  //               0,
+                  //               -100 * data.inverseProgress +
+                  //                   (100 * _controller.lyricsAnim.value),
+                  //             ),
+                  //             child: Align(
+                  //               alignment: Alignment.bottomLeft,
+                  //               child: SafeArea(
+                  //                 child: Padding(
+                  //                   padding: const EdgeInsets.symmetric(
+                  //                     horizontal: 16.0,
+                  //                     vertical: 14.0,
+                  //                   ),
+                  //                   child: AudioOutputButton(
+                  //                     onSecondary: onSecondary,
+                  //                   ),
+                  //                 ),
+                  //               ),
+                  //             ),
+                  //           ),
+                  //         ),
+                  //       ),
+                  //     );
+                  //   },
+                  // ),
+                  // Lyrics section (Selector outside lyricsAnim so track selection doesn't rerun per frame)
+                  Selector<CurrentMusicProvider, Track?>(
+                    selector: (_, p) => p.currentTrack,
+                    builder: (context, track, _) {
+                      return AnimatedBuilder(
+                        animation: _controller.lyricsAnim,
+                        builder: (context, _) {
+                          return LyricsSection(
+                            lyricsAnim: _controller.lyricsAnim,
+                            data: data,
+                            maxOffset: _controller.maxOffset,
+                            topInset: _controller.topInset,
+                            bottomInset: _controller.bottomInset,
+                            track: track,
+                          );
+                        },
+                      );
+                    },
+                  ),
+                  // Track info and image (scoped horizontal swipe listener to prevent full-player rebuilds)
+                  AnimatedBuilder(
+                    animation: Listenable.merge([
+                      _controller.sAnim,
+                      _controller.swipeFadeAnim,
+                      _controller,
+                    ]),
+                    builder: (context, child) {
+                      final bool swipeEnabled =
+                          data.clampedProgress <= 0.4 &&
+                          _controller.isSwipingTrack;
+                      return ClipRRect(
+                        clipBehavior: swipeEnabled ? Clip.antiAlias : Clip.none,
+                        clipper: MiniplayerContainerClipper(
+                          data: data,
+                          screenSize: _controller.screenSize,
+                          margin: const EdgeInsets.symmetric(
+                            horizontal: 6.0,
+                            vertical: 4.0,
+                          ),
+                        ),
+                        child: SwipeFadeMask(
+                          enabled: swipeEnabled,
+                          fadeProgress: math.max(
+                            _controller.swipeFadeAnim.value,
+                            (_controller.sAnim.value.abs() * 3.0).clamp(
                               0.0,
                               1.0,
                             ),
-                        child: Stack(
-                          children: [
-                            TrackInfo(
-                              sAnim: _controller.sAnim,
-                              sMaxOffset: _controller.sMaxOffset,
-                              stParallax: _controller.stParallax,
-                              maxOffset: _controller.maxOffset,
-                              topInset: _controller.topInset,
-                              bottomInset: _controller.bottomInset,
-                              bounceUp: _controller.bounceUp,
-                              bounceDown: _controller.bounceDown,
-                              screenSize: _controller.screenSize,
-                              data: data,
-                              lyricsAnim: _controller.lyricsAnim,
-                              onToggleLyrics: _controller.toggleLyrics,
-                            ),
-                            TrackImage(
-                              sAnim: _controller.sAnim,
-                              sMaxOffset: _controller.sMaxOffset,
-                              siParallax: _controller.siParallax,
-                              bounceUp: _controller.bounceUp,
-                              maxOffset: _controller.maxOffset,
-                              topInset: _controller.topInset,
-                              bottomInset: _controller.bottomInset,
-                              bounceDown: _controller.bounceDown,
-                              screenSize: _controller.screenSize,
-                              data: data,
-                              lyricsAnim: _controller.lyricsAnim,
-                            ),
-                          ],
+                          ),
+                          hPadding:
+                              12.0 *
+                              (1 - data.clampedProgress * 10 + 9).clamp(
+                                0.0,
+                                1.0,
+                              ),
+                          child: child!,
                         ),
-                      ),
+                      );
+                    },
+                    child: Stack(
+                      children: [
+                        TrackInfo(
+                          sAnim: _controller.sAnim,
+                          sMaxOffset: _controller.sMaxOffset,
+                          stParallax: _controller.stParallax,
+                          maxOffset: _controller.maxOffset,
+                          topInset: _controller.topInset,
+                          bottomInset: _controller.bottomInset,
+                          bounceUp: _controller.bounceUp,
+                          bounceDown: _controller.bounceDown,
+                          screenSize: _controller.screenSize,
+                          data: data,
+                          lyricsAnim: _controller.lyricsAnim,
+                          onToggleLyrics: _controller.toggleLyrics,
+                        ),
+                        TrackImage(
+                          sAnim: _controller.sAnim,
+                          sMaxOffset: _controller.sMaxOffset,
+                          siParallax: _controller.siParallax,
+                          bounceUp: _controller.bounceUp,
+                          maxOffset: _controller.maxOffset,
+                          topInset: _controller.topInset,
+                          bottomInset: _controller.bottomInset,
+                          bounceDown: _controller.bounceDown,
+                          screenSize: _controller.screenSize,
+                          data: data,
+                          lyricsAnim: _controller.lyricsAnim,
+                        ),
+                      ],
                     ),
-                    // Player controls
-                    PlayerControls(
-                      maxOffset: _controller.maxOffset,
-                      topInset: _controller.topInset,
-                      bottomInset: _controller.bottomInset,
-                      bounceUp: _controller.bounceUp,
-                      bounceDown: _controller.bounceDown,
-                      onSecondary: onSecondary,
-                      screenSize: _controller.screenSize,
-                      onTogglePlay: () => _controller.togglePlay(context),
-                      playPauseAnim: _controller.playPauseAnim,
-                      data: data,
-                      lyricsAnim: _controller.lyricsAnim,
-                      onNext: () => _controller.snapToNext(context),
-                      onPrevious: () => _controller.snapToPrev(context),
-                    ),
-                    //Queue view
-                    QueueView(
-                      queueProgressValue: data.queueProgress,
-                      maxOffset: _controller.maxOffset,
-                      topInset: _controller.topInset,
-                      controller: _controller.queueScrollController,
-                      onReorderBegin: () {
-                        if (!_controller.isReordering) {
-                          _controller.isReordering = true;
-                        }
-                      },
-                      onReorderEnd: () {
-                        if (_controller.isReordering) {
-                          _controller.isReordering = false;
-                        }
-                      },
-                      onClose: () => _controller.snapToExpanded(context),
-                    ),
-                  ],
-                );
-              }
-
-              // Morphing 2-Column Landscape NowPlaying & Queue
-              return _buildLandscapeNowPlaying(
-                context: context,
-                data: data,
-                onSecondary: onSecondary,
-                showMiniplayerShadow: showMiniplayerShadow,
-                miniplayerShadowStyle: miniplayerShadowStyle,
-                miniplayerShadowOpacity: miniplayerShadowOpacity,
+                  ),
+                  // Player controls
+                  PlayerControls(
+                    maxOffset: _controller.maxOffset,
+                    topInset: _controller.topInset,
+                    bottomInset: _controller.bottomInset,
+                    bounceUp: _controller.bounceUp,
+                    bounceDown: _controller.bounceDown,
+                    onSecondary: onSecondary,
+                    screenSize: _controller.screenSize,
+                    onTogglePlay: () => _controller.togglePlay(context),
+                    playPauseAnim: _controller.playPauseAnim,
+                    data: data,
+                    lyricsAnim: _controller.lyricsAnim,
+                    onNext: () => _controller.snapToNext(context),
+                    onPrevious: () => _controller.snapToPrev(context),
+                  ),
+                  //Queue view
+                  QueueView(
+                    queueProgressValue: data.queueProgress,
+                    sheetAnimation: widget.animation,
+                    maxOffset: _controller.maxOffset,
+                    topInset: _controller.topInset,
+                    controller: _controller.queueScrollController,
+                    onReorderBegin: () {
+                      if (!_controller.isReordering) {
+                        _controller.isReordering = true;
+                      }
+                    },
+                    onReorderEnd: () {
+                      if (_controller.isReordering) {
+                        _controller.isReordering = false;
+                      }
+                    },
+                    onClose: () => _controller.snapToExpanded(context),
+                  ),
+                ],
               );
-            },
-          ),
+            }
+
+            // Morphing 2-Column Landscape NowPlaying & Queue
+            return _buildLandscapeNowPlaying(
+              context: context,
+              data: data,
+              onSecondary: onSecondary,
+              showMiniplayerShadow: showMiniplayerShadow,
+              miniplayerShadowStyle: miniplayerShadowStyle,
+              miniplayerShadowOpacity: miniplayerShadowOpacity,
+            );
+          },
         ),
-      );
-    },
-  );
-}
+      ),
+    );
+  }
 
   Widget _buildLandscapeNowPlaying({
     required BuildContext context,
@@ -641,23 +535,32 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
         final double expandedFabSize = isUltraCompact
             ? 54.0
             : isCompact
-                ? 62.0
-                : safeHeight < 560.0
-                    ? 72.0
-                    : 80.0;
+            ? 62.0
+            : safeHeight < 560.0
+            ? 72.0
+            : 80.0;
         final double sliderH = isCompact ? 54.0 : 60.0;
         final double fabTopGap = isCompact ? 8.0 : 16.0;
         final double controlsH = sliderH + fabTopGap + expandedFabSize;
-        final double topBarH = isUltraCompact ? 38.0 : (isCompact ? 44.0 : 52.0);
+        final double topBarH = isUltraCompact
+            ? 38.0
+            : (isCompact ? 44.0 : 52.0);
         final double infoH = isUltraCompact ? 50.0 : (isCompact ? 58.0 : 68.0);
-        final double actionH = isUltraCompact ? 40.0 : (isCompact ? 44.0 : 52.0);
+        final double actionH = isUltraCompact
+            ? 40.0
+            : (isCompact ? 44.0 : 52.0);
 
         // Center TrackInfo + PlayerControls cleanly between TopBar and ActionRow
         final double topReserve = safePad.top + edgeVGap + topBarH;
         final double bottomReserve = safePad.bottom + edgeVGap + actionH;
-        final double midZoneH = math.max(0.0, maxH - topReserve - bottomReserve);
-        final double midGap =
-            ((midZoneH - infoH - controlsH) * 0.25).clamp(6.0, 32.0);
+        final double midZoneH = math.max(
+          0.0,
+          maxH - topReserve - bottomReserve,
+        );
+        final double midGap = ((midZoneH - infoH - controlsH) * 0.25).clamp(
+          6.0,
+          32.0,
+        );
         final double centerBlockH = infoH + midGap + controlsH;
         final double centerBlockTop =
             topReserve + math.max(0.0, (midZoneH - centerBlockH) * 0.5);
@@ -730,8 +633,8 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
         )!;
 
         // Fade 2-column player body cleanly behind Queue overlay (1.0 -> 2.0) while keeping widgets mounted
-        final double queueBackdropOpacity =
-            (1.0 - data.queueClampedProgress).clamp(0.0, 1.0);
+        final double queueBackdropOpacity = (1.0 - data.queueClampedProgress)
+            .clamp(0.0, 1.0);
 
         final Widget trackInfoWidget = TrackInfo(
           key: _landscapeTrackInfoKey,
@@ -764,7 +667,8 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                     vertical: vMargin,
                   ),
                   child: SingleMotionBuilder(
-                    value: (showMiniplayerShadow &&
+                    value:
+                        (showMiniplayerShadow &&
                             miniplayerShadowStyle !=
                                 MiniplayerShadowStyle.expressive)
                         ? miniplayerShadowOpacity
@@ -801,9 +705,8 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                     },
                     child: ClipRRect(
                       borderRadius: data.borderRadius,
-                      child: Opacity(
-                        opacity: queueBackdropOpacity,
-                        child: AnimatedBuilder(
+                      child: () {
+                        final Widget landscapeStage = AnimatedBuilder(
                           animation: _controller.lyricsAnim,
                           builder: (context, controlsChild) {
                             final double lyricsT = _controller.lyricsAnim.value;
@@ -838,8 +741,8 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                             final double artInnerPad = 12.0 * (1.0 - t);
                             final double visibleArtRight =
                                 currentArtRect.right - artInnerPad;
-                            final double infoSwipeReveal =
-                                (1.0 - (t / 0.15)).clamp(0.0, 1.0);
+                            final double infoSwipeReveal = (1.0 - (t / 0.15))
+                                .clamp(0.0, 1.0);
                             final double leftBleed =
                                 math.max(
                                   0.0,
@@ -870,18 +773,13 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                               swipeInfoRect.width * 0.4,
                               math.max(rightBleed + 8.0, dynamicFadeWidth),
                             );
-                            final bool isMiniSwipeActive =
-                                t <= 0.15 && _controller.isSwipingTrack;
-
                             final double lyricsBtnW = data.opacity > 0.01
                                 ? 40.0 * data.opacity
                                 : 0.0;
                             final Rect lyricsBtnRect = Rect.fromLTWH(
                               math.max(
                                 0.0,
-                                currentInfoRect.right -
-                                    (10.0 * t) -
-                                    lyricsBtnW,
+                                currentInfoRect.right - (10.0 * t) - lyricsBtnW,
                               ),
                               currentInfoRect.top,
                               lyricsBtnW,
@@ -889,16 +787,6 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                             );
                             final bool isGroupedLyricsHeader =
                                 t >= 0.98 && lyricsT >= 0.98;
-                            final bool isLandscapeSwipeActive =
-                                _controller.isSwipingTrack ||
-                                _controller.sAnim.value.abs() > 0.001;
-                            final double landscapeSwipeFadeProgress = math.max(
-                              _controller.swipeFadeAnim.value,
-                              (_controller.sAnim.value.abs() * 3.0).clamp(
-                                0.0,
-                                1.0,
-                              ),
-                            );
 
                             final double groupedLeftBleed = math.min(
                               8.0,
@@ -927,11 +815,6 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                             );
 
                             Widget buildLandscapeGroupedHeader() {
-                              final double sVal = _controller.sAnim.value;
-                              final double absSVal = sVal.abs().clamp(0.0, 1.0);
-                              final double currentOpacity =
-                                  (1.0 - absSVal).clamp(0.0, 1.0);
-                              final double incomingOpacity = absSVal;
                               final double slideSpan = math.max(
                                 groupedHeaderRect.width + 24.0,
                                 140.0,
@@ -953,6 +836,7 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                                           incomingTrack,
                                           BorderRadius.circular(10.0),
                                           fallbackIconSize: 22.0,
+                                          cacheExtent: lyricsArtSize,
                                         ),
                                       ),
                                       const SizedBox(width: 12.0),
@@ -961,8 +845,8 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                                           builder: (context, labelConstraints) {
                                             final double labelW =
                                                 labelConstraints.hasBoundedWidth
-                                                    ? labelConstraints.maxWidth
-                                                    : 240.0;
+                                                ? labelConstraints.maxWidth
+                                                : 240.0;
                                             return Padding(
                                               padding: EdgeInsets.symmetric(
                                                 vertical:
@@ -971,17 +855,16 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                                               ),
                                               child: Align(
                                                 alignment: Alignment.centerLeft,
-                                                child: TrackInfo
-                                                    .buildFittedLandscapeLabels(
-                                                  context,
-                                                  track: incomingTrack,
-                                                  data: data,
-                                                  landscapeProgress:
-                                                      data
+                                                child:
+                                                    TrackInfo.buildFittedLandscapeLabels(
+                                                      context,
+                                                      track: incomingTrack,
+                                                      data: data,
+                                                      landscapeProgress: data
                                                           .bounceClampedProgress,
-                                                  lyricsProgress: lyricsT,
-                                                  width: labelW,
-                                                ),
+                                                      lyricsProgress: lyricsT,
+                                                      width: labelW,
+                                                    ),
                                               ),
                                             );
                                           },
@@ -992,184 +875,185 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                                 );
                               }
 
+                              final Widget baseRow = Padding(
+                                padding: EdgeInsets.only(
+                                  left: groupedLeftBleed,
+                                  right: 4.0,
+                                ),
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: lyricsArtSize,
+                                      height: lyricsArtSize,
+                                      child: TrackImage(
+                                        key: _landscapeTrackImageKey,
+                                        sAnim: _controller.sAnim,
+                                        sMaxOffset: _controller.sMaxOffset,
+                                        siParallax: _controller.siParallax,
+                                        bounceUp: _controller.bounceUp,
+                                        maxOffset: _controller.maxOffset,
+                                        topInset: _controller.topInset,
+                                        bounceDown: _controller.bounceDown,
+                                        screenSize: _controller.screenSize,
+                                        data: data,
+                                        lyricsAnim: _controller.lyricsAnim,
+                                        isLandscape: true,
+                                        landscapeProgress:
+                                            data.bounceClampedProgress,
+                                        explicitLandscapeSize: lyricsArtSize,
+                                        disableHorizontalSwipe: true,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12.0),
+                                    Expanded(
+                                      child: TrackInfo(
+                                        key: _landscapeTrackInfoKey,
+                                        sAnim: _controller.sAnim,
+                                        sMaxOffset: _controller.sMaxOffset,
+                                        stParallax: _controller.stParallax,
+                                        maxOffset: _controller.maxOffset,
+                                        topInset: _controller.topInset,
+                                        bounceUp: _controller.bounceUp,
+                                        bounceDown: _controller.bounceDown,
+                                        screenSize: _controller.screenSize,
+                                        data: data,
+                                        lyricsAnim: _controller.lyricsAnim,
+                                        onToggleLyrics:
+                                            _controller.toggleLyrics,
+                                        isLandscape: true,
+                                        landscapeProgress:
+                                            data.bounceClampedProgress,
+                                        showLyricsButton: false,
+                                        reserveLyricsSpace: false,
+                                        disableHorizontalSwipe: true,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+
                               return Positioned.fromRect(
                                 rect: groupedHeaderRect,
-                                child: ClipRect(
-                                  clipBehavior: isLandscapeSwipeActive
-                                      ? Clip.hardEdge
-                                      : Clip.none,
-                                  child: SwipeFadeMask(
-                                    enabled: isLandscapeSwipeActive,
-                                    fadeProgress: isLandscapeSwipeActive
-                                        ? landscapeSwipeFadeProgress
-                                        : 0.0,
-                                    hPadding: 0.0,
-                                    marginH: 0.0,
-                                    leftInset: 0.0,
-                                    rightInset: 0.0,
-                                    leftFadeWidth: groupedFadeWidth,
-                                    rightFadeWidth: groupedFadeWidth,
-                                    child: Selector<
-                                      CurrentMusicProvider,
-                                      ({Track? next, Track? previous})
-                                    >(
-                                      selector: (_, p) => (
-                                        next: p.nextTrack,
-                                        previous: p.previousTrack,
-                                      ),
-                                      builder: (context, adjTracks, _) {
-                                        return Transform.translate(
-                                          offset: Offset(
-                                            -sVal *
-                                                slideSpan /
-                                                _controller.stParallax,
-                                            0.0,
-                                          ),
-                                          child: Stack(
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              if (sVal > 0.001)
-                                                Positioned.fill(
-                                                  child: Transform.translate(
-                                                    offset: Offset(
-                                                      slideSpan,
-                                                      0.0,
-                                                    ),
-                                                    child: Opacity(
-                                                      opacity: incomingOpacity,
-                                                      child: buildIncomingSlot(
-                                                        adjTracks.next,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              if (sVal < -0.001)
-                                                Positioned.fill(
-                                                  child: Transform.translate(
-                                                    offset: Offset(
-                                                      -slideSpan,
-                                                      0.0,
-                                                    ),
-                                                    child: Opacity(
-                                                      opacity: incomingOpacity,
-                                                      child: buildIncomingSlot(
-                                                        adjTracks.previous,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              Positioned.fill(
-                                                child: Opacity(
-                                                  opacity: currentOpacity,
-                                                  child: Padding(
-                                                    padding: EdgeInsets.only(
-                                                      left: groupedLeftBleed,
-                                                      right: 4.0,
-                                                    ),
-                                                    child: Row(
-                                                      children: [
-                                                        SizedBox(
-                                                          width: lyricsArtSize,
-                                                          height: lyricsArtSize,
-                                                          child: TrackImage(
-                                                            key:
-                                                                _landscapeTrackImageKey,
-                                                            sAnim: _controller
-                                                                .sAnim,
-                                                            sMaxOffset:
-                                                                _controller
-                                                                    .sMaxOffset,
-                                                            siParallax:
-                                                                _controller
-                                                                    .siParallax,
-                                                            bounceUp:
-                                                                _controller
-                                                                    .bounceUp,
-                                                            maxOffset:
-                                                                _controller
-                                                                    .maxOffset,
-                                                            topInset:
-                                                                _controller
-                                                                    .topInset,
-                                                            bounceDown:
-                                                                _controller
-                                                                    .bounceDown,
-                                                            screenSize:
-                                                                _controller
-                                                                    .screenSize,
-                                                            data: data,
-                                                            lyricsAnim:
-                                                                _controller
-                                                                    .lyricsAnim,
-                                                            isLandscape: true,
-                                                            landscapeProgress:
-                                                                data
-                                                                    .bounceClampedProgress,
-                                                            explicitLandscapeSize:
-                                                                lyricsArtSize,
-                                                            disableHorizontalSwipe:
-                                                                true,
-                                                          ),
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 12.0,
-                                                        ),
-                                                        Expanded(
-                                                          child: TrackInfo(
-                                                            key:
-                                                                _landscapeTrackInfoKey,
-                                                            sAnim: _controller
-                                                                .sAnim,
-                                                            sMaxOffset:
-                                                                _controller
-                                                                    .sMaxOffset,
-                                                            stParallax:
-                                                                _controller
-                                                                    .stParallax,
-                                                            maxOffset:
-                                                                _controller
-                                                                    .maxOffset,
-                                                            topInset:
-                                                                _controller
-                                                                    .topInset,
-                                                            bounceUp:
-                                                                _controller
-                                                                    .bounceUp,
-                                                            bounceDown:
-                                                                _controller
-                                                                    .bounceDown,
-                                                            screenSize:
-                                                                _controller
-                                                                    .screenSize,
-                                                            data: data,
-                                                            lyricsAnim:
-                                                                _controller
-                                                                    .lyricsAnim,
-                                                            onToggleLyrics:
-                                                                _controller
-                                                                    .toggleLyrics,
-                                                            isLandscape: true,
-                                                            landscapeProgress: data
-                                                                .bounceClampedProgress,
-                                                            showLyricsButton:
-                                                                false,
-                                                            reserveLyricsSpace:
-                                                                false,
-                                                            disableHorizontalSwipe:
-                                                                true,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                child: AnimatedBuilder(
+                                  animation: Listenable.merge([
+                                    _controller.sAnim,
+                                    _controller.swipeFadeAnim,
+                                    _controller,
+                                  ]),
+                                  child: baseRow,
+                                  builder: (context, currentChild) {
+                                    final double sVal = _controller.sAnim.value;
+                                    final double absSVal = sVal.abs().clamp(
+                                      0.0,
+                                      1.0,
+                                    );
+                                    final double currentOpacity =
+                                        (1.0 - absSVal).clamp(0.0, 1.0);
+                                    final double incomingOpacity = absSVal;
+                                    final bool isLandscapeSwipeActive =
+                                        _controller.isSwipingTrack ||
+                                        sVal.abs() > 0.001;
+                                    final double landscapeSwipeFadeProgress =
+                                        math.max(
+                                          _controller.swipeFadeAnim.value,
+                                          (sVal.abs() * 3.0).clamp(0.0, 1.0),
                                         );
-                                      },
-                                    ),
-                                  ),
+
+                                    return ClipRect(
+                                      clipBehavior: isLandscapeSwipeActive
+                                          ? Clip.hardEdge
+                                          : Clip.none,
+                                      child: SwipeFadeMask(
+                                        enabled: isLandscapeSwipeActive,
+                                        fadeProgress: isLandscapeSwipeActive
+                                            ? landscapeSwipeFadeProgress
+                                            : 0.0,
+                                        hPadding: 0.0,
+                                        marginH: 0.0,
+                                        leftInset: 0.0,
+                                        rightInset: 0.0,
+                                        leftFadeWidth: groupedFadeWidth,
+                                        rightFadeWidth: groupedFadeWidth,
+                                        child:
+                                            Selector<
+                                              CurrentMusicProvider,
+                                              ({Track? next, Track? previous})
+                                            >(
+                                              selector: (_, p) => (
+                                                next: p.nextTrack,
+                                                previous: p.previousTrack,
+                                              ),
+                                              builder: (context, adjTracks, _) {
+                                                return Transform.translate(
+                                                  offset: Offset(
+                                                    -sVal *
+                                                        slideSpan /
+                                                        _controller.stParallax,
+                                                    0.0,
+                                                  ),
+                                                  child: Stack(
+                                                    clipBehavior: Clip.none,
+                                                    children: [
+                                                      if (sVal > 0.001)
+                                                        Positioned.fill(
+                                                          child: Transform.translate(
+                                                            offset: Offset(
+                                                              slideSpan,
+                                                              0.0,
+                                                            ),
+                                                            child: Opacity(
+                                                              opacity:
+                                                                  incomingOpacity >=
+                                                                      0.999
+                                                                  ? 1.0
+                                                                  : incomingOpacity,
+                                                              child:
+                                                                  buildIncomingSlot(
+                                                                    adjTracks
+                                                                        .next,
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      if (sVal < -0.001)
+                                                        Positioned.fill(
+                                                          child: Transform.translate(
+                                                            offset: Offset(
+                                                              -slideSpan,
+                                                              0.0,
+                                                            ),
+                                                            child: Opacity(
+                                                              opacity:
+                                                                  incomingOpacity >=
+                                                                      0.999
+                                                                  ? 1.0
+                                                                  : incomingOpacity,
+                                                              child:
+                                                                  buildIncomingSlot(
+                                                                    adjTracks
+                                                                        .previous,
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      Positioned.fill(
+                                                        child: Opacity(
+                                                          opacity:
+                                                              currentOpacity >=
+                                                                  0.999
+                                                              ? 1.0
+                                                              : currentOpacity,
+                                                          child: currentChild,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               );
                             }
@@ -1183,29 +1067,51 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                                   // Single continuous TrackInfo morphing bar slot -> right-column header (shifts right for thumbnail on lyrics)
                                   Positioned.fromRect(
                                     rect: swipeInfoRect,
-                                    child: ClipRect(
-                                      clipBehavior: _controller.isSwipingTrack
-                                          ? Clip.hardEdge
-                                          : Clip.none,
-                                      child: SwipeFadeMask(
-                                        enabled: isMiniSwipeActive,
-                                        fadeProgress: isMiniSwipeActive
-                                            ? landscapeSwipeFadeProgress
-                                            : 0.0,
-                                        hPadding: 0.0,
-                                        marginH: 0.0,
-                                        leftInset: 0.0,
-                                        rightInset: 0.0,
-                                        leftFadeWidth: leftFadeWidth,
-                                        rightFadeWidth: rightFadeWidth,
-                                        child: Padding(
-                                          padding: EdgeInsets.only(
-                                            left: leftBleed,
-                                            right: rightBleed,
-                                          ),
-                                          child: trackInfoWidget,
+                                    child: AnimatedBuilder(
+                                      animation: Listenable.merge([
+                                        _controller.sAnim,
+                                        _controller.swipeFadeAnim,
+                                        _controller,
+                                      ]),
+                                      child: Padding(
+                                        padding: EdgeInsets.only(
+                                          left: leftBleed,
+                                          right: rightBleed,
                                         ),
+                                        child: trackInfoWidget,
                                       ),
+                                      builder: (context, infoChild) {
+                                        final bool isMiniSwipeActive =
+                                            t <= 0.15 &&
+                                            _controller.isSwipingTrack;
+                                        return ClipRect(
+                                          clipBehavior:
+                                              _controller.isSwipingTrack
+                                              ? Clip.hardEdge
+                                              : Clip.none,
+                                          child: SwipeFadeMask(
+                                            enabled: isMiniSwipeActive,
+                                            fadeProgress: isMiniSwipeActive
+                                                ? math.max(
+                                                    _controller
+                                                        .swipeFadeAnim
+                                                        .value,
+                                                    (_controller.sAnim.value
+                                                                .abs() *
+                                                            3.0)
+                                                        .clamp(0.0, 1.0),
+                                                  )
+                                                : 0.0,
+                                            hPadding: 0.0,
+                                            marginH: 0.0,
+                                            leftInset: 0.0,
+                                            rightInset: 0.0,
+                                            leftFadeWidth: leftFadeWidth,
+                                            rightFadeWidth: rightFadeWidth,
+                                            child: infoChild!,
+                                          ),
+                                        );
+                                      },
                                     ),
                                   ),
 
@@ -1216,15 +1122,22 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                                     child: Material(
                                       type: MaterialType.transparency,
                                       child: Center(
-                                        child: Opacity(
-                                          opacity: data.opacity,
-                                          child: TrackInfo.buildLyricsIconButton(
-                                            context,
-                                            isShowingLyrics: lyricsT > 0.5,
-                                            onPressed: _controller.toggleLyrics,
-                                            inactiveColor: onSecondary,
-                                          ),
-                                        ),
+                                        child: () {
+                                          final Widget lyricsBtn =
+                                              TrackInfo.buildLyricsIconButton(
+                                                context,
+                                                isShowingLyrics: lyricsT > 0.5,
+                                                onPressed:
+                                                    _controller.toggleLyrics,
+                                                inactiveColor: onSecondary,
+                                              );
+                                          return Opacity(
+                                            opacity: data.opacity >= 0.999
+                                                ? 1.0
+                                                : data.opacity,
+                                            child: lyricsBtn,
+                                          );
+                                        }(),
                                       ),
                                     ),
                                   ),
@@ -1301,8 +1214,14 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                               expandedLandscapeSliderHeight: sliderH,
                             ),
                           ),
-                        ),
-                      ),
+                        );
+                        return Opacity(
+                          opacity: queueBackdropOpacity >= 0.999
+                              ? 1.0
+                              : queueBackdropOpacity,
+                          child: landscapeStage,
+                        );
+                      }(),
                     ),
                   ),
                 ),
@@ -1332,42 +1251,48 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                 ),
               ),
 
-            // Centered Bottom Action Row (Shuffle, Favorite, Repeat)
-            Positioned(
-              bottom: safePad.bottom + edgeVGap,
-              left: outerColLeft,
-              width: colW,
-              height: actionH,
-              child: Offstage(
-                offstage: data.opacity == 0.0,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Opacity(
-                    opacity: data.opacity.clamp(0.0, 1.0),
+            // Centered Bottom Action Row (Shuffle, Favorite, Repeat; mounted only when visible)
+            if (data.opacity > 0.001)
+              Positioned(
+                bottom: safePad.bottom + edgeVGap,
+                left: outerColLeft,
+                width: colW,
+                height: actionH,
+                child: () {
+                  final Widget actionContent = Material(
+                    type: MaterialType.transparency,
                     child: Transform.translate(
                       offset: Offset(0, -100.0 * data.inverseProgress),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.center,
-                        child: _buildLandscapeActionRow(context, onSecondary),
+                        child: _buildActionToggleGroup(
+                          context,
+                          onSecondary: onSecondary,
+                          height: 40,
+                          favoriteWidth: 58,
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                  return Opacity(
+                    opacity: data.opacity >= 0.999
+                        ? 1.0
+                        : data.opacity.clamp(0.0, 1.0),
+                    child: actionContent,
+                  );
+                }(),
               ),
-            ),
 
-            // Open Queue button anchored at bottom right (matching Portrait corner placement)
-            Positioned(
-              bottom: safePad.bottom + edgeVGap,
-              right: safePad.right + (isCompact ? 8.0 : 12.0),
-              height: actionH,
-              child: Offstage(
-                offstage: data.opacity == 0.0,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Opacity(
-                    opacity: data.opacity.clamp(0.0, 1.0),
+            // Open Queue button anchored at bottom right (mounted only when visible)
+            if (data.opacity > 0.001)
+              Positioned(
+                bottom: safePad.bottom + edgeVGap,
+                right: safePad.right + (isCompact ? 8.0 : 12.0),
+                height: actionH,
+                child: () {
+                  final Widget queueBtn = Material(
+                    type: MaterialType.transparency,
                     child: Transform.translate(
                       offset: Offset(0, -100.0 * data.inverseProgress),
                       child: Center(
@@ -1387,14 +1312,20 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                         ),
                       ),
                     ),
-                  ),
-                ),
+                  );
+                  return Opacity(
+                    opacity: data.opacity >= 0.999
+                        ? 1.0
+                        : data.opacity.clamp(0.0, 1.0),
+                    child: queueBtn,
+                  );
+                }(),
               ),
-            ),
 
             // Queue view
             QueueView(
               queueProgressValue: data.queueProgress,
+              sheetAnimation: widget.animation,
               maxOffset: _controller.maxOffset,
               topInset: _controller.topInset,
               controller: _controller.queueScrollController,
@@ -1416,37 +1347,53 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildLandscapeActionRow(BuildContext context, Color onSecondary) {
-    return Consumer<CurrentMusicProvider>(
-      builder: (context, music, _) {
+  Widget _buildActionToggleGroup(
+    BuildContext context, {
+    required Color onSecondary,
+    required double height,
+    required double favoriteWidth,
+  }) {
+    return Selector<
+      CurrentMusicProvider,
+      ({Track? track, bool shuffle, bool repeat, bool repeatOne})
+    >(
+      selector: (_, m) => (
+        track: m.currentTrack,
+        shuffle: m.isShuffleEnabled,
+        repeat: m.isRepeatEnabled,
+        repeatOne: m.isRepeatOne,
+      ),
+      builder: (context, state, _) {
+        final track = state.track;
+        final music = context.read<CurrentMusicProvider>();
         return ValueListenableBuilder<Box<int>>(
-          valueListenable: Hive.box<int>(HiveKeys.favoritesBox).listenable(),
+          valueListenable: Hive.box<int>(
+            HiveKeys.favoritesBox,
+          ).listenable(keys: track != null ? [track.id] : const []),
           builder: (context, box, _) {
-            final track = music.currentTrack;
             final isFavorite = track != null && box.containsKey(track.id);
             final selectedIndices = <int>{
-              if (music.isShuffleEnabled) 0,
+              if (state.shuffle) 0,
               if (isFavorite) 1,
-              if (music.isRepeatEnabled) 2,
+              if (state.repeat) 2,
             };
+            final colorScheme = Theme.of(context).colorScheme;
 
             return M3EToggleButtonGroup(
               type: M3EButtonGroupType.connected,
               style: M3EButtonStyle.tonal,
-              size: M3EButtonSize.custom(height: 40),
+              size: M3EButtonSize.custom(height: height),
               decoration: M3EToggleButtonDecoration.styleFrom(
                 foregroundColor: onSecondary,
-                checkedForegroundColor: Theme.of(context).colorScheme.primary,
-                backgroundColor: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainer.withValues(alpha: 1),
-                checkedBackgroundColor: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer,
+                checkedForegroundColor: colorScheme.primary,
+                backgroundColor: colorScheme.surfaceContainer.withValues(
+                  alpha: 1,
+                ),
+                checkedBackgroundColor: colorScheme.primaryContainer,
               ),
               selectedIndices: selectedIndices,
               onSelectedIndicesChanged: (newIndices) {
-                if (newIndices.contains(0) != music.isShuffleEnabled) {
+                if (newIndices.contains(0) != state.shuffle) {
                   music.toggleShuffle();
                 }
                 if (newIndices.contains(1) != isFavorite) {
@@ -1454,7 +1401,7 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                     music.customAction('favorite');
                   }
                 }
-                if (newIndices.contains(2) != music.isRepeatEnabled) {
+                if (newIndices.contains(2) != state.repeat) {
                   music.toggleRepeat();
                 }
               },
@@ -1464,7 +1411,7 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                   checkedIcon: Icon(
                     FlutterRemix.shuffle_line,
                     size: 20.0,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: colorScheme.primary,
                   ),
                   tooltip: 'Shuffle',
                 ),
@@ -1473,19 +1420,19 @@ class _NowPlayingState extends State<NowPlaying> with TickerProviderStateMixin {
                   checkedIcon: Icon(
                     FlutterRemix.heart_3_fill,
                     size: 20.0,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: colorScheme.primary,
                   ),
                   tooltip: 'Favorite',
-                  width: 58,
+                  width: favoriteWidth,
                 ),
                 M3EToggleButtonGroupAction(
                   icon: const Icon(FlutterRemix.repeat_2_line, size: 20.0),
                   checkedIcon: Icon(
-                    music.isRepeatOne
+                    state.repeatOne
                         ? FlutterRemix.repeat_one_line
                         : FlutterRemix.repeat_2_line,
                     size: 20.0,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: colorScheme.primary,
                   ),
                   tooltip: 'Repeat',
                 ),
@@ -1527,8 +1474,10 @@ class MiniplayerContainerClipper extends CustomClipper<RRect> {
     final double left = hPadding + margin.left;
     final double right = size.width - hPadding - margin.right;
 
-    final double radius =
-        (20.0 - (margin.left + margin.top) / 2).clamp(8.0, 20.0);
+    final double radius = (20.0 - (margin.left + margin.top) / 2).clamp(
+      8.0,
+      20.0,
+    );
 
     return RRect.fromRectAndRadius(
       Rect.fromLTRB(left, top, right, bottom),
@@ -1619,16 +1568,16 @@ class RenderSwipeFadeMask extends RenderProxyBox {
     double? leftFadeWidth,
     double? rightFadeWidth,
     RenderBox? child,
-  })  : _enabled = enabled,
-        _fadeProgress = fadeProgress,
-        _hPadding = hPadding,
-        _marginH = marginH,
-        _fadeWidth = fadeWidth,
-        _leftInset = leftInset,
-        _rightInset = rightInset,
-        _leftFadeWidth = leftFadeWidth,
-        _rightFadeWidth = rightFadeWidth,
-        super(child);
+  }) : _enabled = enabled,
+       _fadeProgress = fadeProgress,
+       _hPadding = hPadding,
+       _marginH = marginH,
+       _fadeWidth = fadeWidth,
+       _leftInset = leftInset,
+       _rightInset = rightInset,
+       _leftFadeWidth = leftFadeWidth,
+       _rightFadeWidth = rightFadeWidth,
+       super(child);
 
   bool _enabled;
   bool get enabled => _enabled;
@@ -1714,10 +1663,13 @@ class RenderSwipeFadeMask extends RenderProxyBox {
     }
 
     final double left = (_leftInset ?? (_hPadding + _marginH)).clamp(0.0, w);
-    final double right =
-        (w - (_rightInset ?? (_hPadding + _marginH))).clamp(left, w);
+    final double right = (w - (_rightInset ?? (_hPadding + _marginH))).clamp(
+      left,
+      w,
+    );
     final double usableWidth = math.max(0.0, right - left);
-    double resolvedLeftFadeWidth = (_leftFadeWidth ?? _fadeWidth) * _fadeProgress;
+    double resolvedLeftFadeWidth =
+        (_leftFadeWidth ?? _fadeWidth) * _fadeProgress;
     double resolvedRightFadeWidth =
         (_rightFadeWidth ?? _fadeWidth) * _fadeProgress;
     final double totalFade = resolvedLeftFadeWidth + resolvedRightFadeWidth;
@@ -1731,8 +1683,10 @@ class RenderSwipeFadeMask extends RenderProxyBox {
     final double stop1 = (left / w).clamp(0.0, 1.0);
     final double stop2 = ((left + resolvedLeftFadeWidth) / w).clamp(stop1, 1.0);
     final double stop4 = (right / w).clamp(stop2, 1.0);
-    final double stop3 =
-        ((right - resolvedRightFadeWidth) / w).clamp(stop2, stop4);
+    final double stop3 = ((right - resolvedRightFadeWidth) / w).clamp(
+      stop2,
+      stop4,
+    );
     const double stop5 = 1.0;
 
     final Color edgeColor = Color.lerp(
@@ -1768,7 +1722,8 @@ class RenderSwipeFadeMask extends RenderProxyBox {
       return;
     }
 
-    final ShaderMaskLayer shaderLayer = (layer as ShaderMaskLayer?) ?? ShaderMaskLayer();
+    final ShaderMaskLayer shaderLayer =
+        (layer as ShaderMaskLayer?) ?? ShaderMaskLayer();
     shaderLayer
       ..shader = _createShader(Offset.zero & size)
       ..maskRect = offset & size

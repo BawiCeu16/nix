@@ -17,6 +17,7 @@ import 'package:provider/provider.dart';
 
 class QueueView extends StatefulWidget {
   final double queueProgressValue;
+  final Animation<double>? sheetAnimation;
   final double maxOffset;
   final double topInset;
   final ScrollController? controller;
@@ -27,6 +28,7 @@ class QueueView extends StatefulWidget {
   const QueueView({
     super.key,
     required this.queueProgressValue,
+    this.sheetAnimation,
     required this.maxOffset,
     required this.topInset,
     this.controller,
@@ -45,43 +47,71 @@ class _QueueViewState extends State<QueueView> {
   final ValueNotifier<bool> _toolbarExpanded = ValueNotifier<bool>(false);
   int? _lastScrolledTrackId;
   bool _didAutoScrollForOpen = false;
+  bool _isQueueVisible = false;
+  CurrentMusicProvider? _currentMusicRef;
   List<Track>? _cachedTracksRef;
   int? _cachedPlayingId;
   int _cachedPlayingIndex = -1;
+  List<Track>? _cachedOccurrenceTracksRef;
+  List<int> _cachedOccurrences = const [];
+
+  double get _currentQueueProgress => widget.sheetAnimation != null
+      ? (widget.sheetAnimation!.value - 1.0).clamp(0.0, 1.0)
+      : widget.queueProgressValue.clamp(0.0, 1.0);
 
   @override
   void initState() {
     super.initState();
+    _isQueueVisible = _currentQueueProgress > 0.001;
+    widget.sheetAnimation?.addListener(_onSheetAnimationChanged);
     widget.controller?.addListener(_scrollListener);
-    // Listen for track changes to auto-scroll if queue is open
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<CurrentMusicProvider>().addListener(_trackChangeListener);
+        _currentMusicRef = context.read<CurrentMusicProvider>();
+        _currentMusicRef!.addListener(_trackChangeListener);
       }
     });
   }
 
+  void _onSheetAnimationChanged() {
+    if (!mounted) return;
+    final double p = _currentQueueProgress;
+    final bool visible = p > 0.001;
+    if (visible != _isQueueVisible) {
+      setState(() => _isQueueVisible = visible);
+    }
+    if (p < 0.2) {
+      _didAutoScrollForOpen = false;
+    } else if (p >= 0.90 && !_didAutoScrollForOpen) {
+      final settings = context.read<SettingsProvider>();
+      if (settings.autoScrollQueue) {
+        _didAutoScrollForOpen = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _scrollToCurrentTrack();
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
+    widget.sheetAnimation?.removeListener(_onSheetAnimationChanged);
     widget.controller?.removeListener(_scrollListener);
     _toolbarExpanded.dispose();
     _scrollButtonState.dispose();
-    // Be careful with context.read in dispose, better to use a stored reference if possible
-    // but here the provider is long-lived.
-    try {
-      context.read<CurrentMusicProvider>().removeListener(_trackChangeListener);
-    } catch (_) {}
+    _currentMusicRef?.removeListener(_trackChangeListener);
+    _currentMusicRef = null;
     super.dispose();
   }
 
   void _trackChangeListener() {
-    if (!mounted) return;
+    if (!mounted || !_isQueueVisible) return;
     final settings = context.read<SettingsProvider>();
-    final currentMusic = context.read<CurrentMusicProvider>();
+    final currentMusic = _currentMusicRef ?? context.read<CurrentMusicProvider>();
     final currentTrackId = currentMusic.currentTrack?.id;
 
     // Only auto-scroll if the track has actually changed to avoid Play/Pause loops
-    if (widget.queueProgressValue >= 0.98 &&
+    if (_currentQueueProgress >= 0.98 &&
         settings.autoScrollQueue &&
         currentTrackId != _lastScrolledTrackId) {
       _scrollToCurrentTrack();
@@ -136,25 +166,30 @@ class _QueueViewState extends State<QueueView> {
       oldWidget.controller?.removeListener(_scrollListener);
       widget.controller?.addListener(_scrollListener);
     }
-
-    if (widget.queueProgressValue < 0.2) {
-      _didAutoScrollForOpen = false;
+    if (oldWidget.sheetAnimation != widget.sheetAnimation) {
+      oldWidget.sheetAnimation?.removeListener(_onSheetAnimationChanged);
+      widget.sheetAnimation?.addListener(_onSheetAnimationChanged);
+      _isQueueVisible = _currentQueueProgress > 0.001;
     }
 
-    final settings = context.read<SettingsProvider>();
-    if (widget.queueProgressValue >= 0.90 &&
-        !_didAutoScrollForOpen &&
-        settings.autoScrollQueue) {
-      _didAutoScrollForOpen = true;
-      // Use PostFrameCallback to ensure the scroll view has attached the controller
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _scrollToCurrentTrack();
-      });
+    if (widget.sheetAnimation != null) return;
+
+    final double progress = _currentQueueProgress;
+    if (progress < 0.2) {
+      _didAutoScrollForOpen = false;
+    } else if (progress >= 0.90 && !_didAutoScrollForOpen) {
+      final settings = context.read<SettingsProvider>();
+      if (settings.autoScrollQueue) {
+        _didAutoScrollForOpen = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _scrollToCurrentTrack();
+        });
+      }
     }
   }
 
   void _scrollToCurrentTrack() {
-    if (widget.queueProgressValue < 0.5) return;
+    if (_currentQueueProgress < 0.5) return;
     if (widget.controller == null ||
         !widget.controller!.hasClients ||
         !widget.controller!.position.hasContentDimensions) {
@@ -224,8 +259,9 @@ class _QueueViewState extends State<QueueView> {
 
   @override
   Widget build(BuildContext context) {
-    final double clampedProgress = widget.queueProgressValue.clamp(0.0, 1.0);
-    final bool isOffstage = clampedProgress <= 0.0;
+    final double clampedProgress = _currentQueueProgress;
+    final bool isOffstage =
+        widget.sheetAnimation != null ? !_isQueueVisible : clampedProgress <= 0.0;
 
     if (isOffstage) {
       return const Offstage(offstage: true, child: SizedBox.shrink());
@@ -244,9 +280,15 @@ class _QueueViewState extends State<QueueView> {
     final currentMusic = context.read<CurrentMusicProvider>();
     final playlist = musicState.playlist;
     final tracks = playlist?.tracks ?? const <Track>[];
-    final playingIndex = musicState.currentTrackId != null
-        ? tracks.indexWhere((t) => t.id == musicState.currentTrackId)
-        : -1;
+    if (!identical(tracks, _cachedTracksRef) ||
+        musicState.currentTrackId != _cachedPlayingId) {
+      _cachedTracksRef = tracks;
+      _cachedPlayingId = musicState.currentTrackId;
+      _cachedPlayingIndex = musicState.currentTrackId != null
+          ? tracks.indexWhere((t) => t.id == musicState.currentTrackId)
+          : -1;
+    }
+    final playingIndex = _cachedPlayingIndex;
 
     final queueSettings = context
         .select<
@@ -267,148 +309,144 @@ class _QueueViewState extends State<QueueView> {
         );
     final isQueueLocked = queueSettings.isQueueLocked;
 
-    // Precompute stable per-occurrence keys so duplicate tracks remain unique
-    final Map<int, int> seenTrackIds = <int, int>{};
-    final List<int> occurrences = List<int>.generate(tracks.length, (i) {
-      final id = tracks[i].id;
-      final occ = seenTrackIds[id] ?? 0;
-      seenTrackIds[id] = occ + 1;
-      return occ;
-    });
+    if (!identical(_cachedOccurrenceTracksRef, tracks)) {
+      _cachedOccurrenceTracksRef = tracks;
+      final Map<int, int> seenTrackIds = <int, int>{};
+      _cachedOccurrences = List<int>.generate(tracks.length, (i) {
+        final id = tracks[i].id;
+        final occ = seenTrackIds[id] ?? 0;
+        seenTrackIds[id] = occ + 1;
+        return occ;
+      });
+    }
+    final List<int> occurrences = _cachedOccurrences;
 
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Offstage(
-      offstage: false,
-      child: Transform.translate(
-        offset: Offset(0, (1 - clampedProgress) * widget.maxOffset),
-        child: SafeArea(
-          bottom: false,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final bool isUltraShort = PaddingController.isCompactHeight(
-                context,
-                threshold: 350.0,
-              );
-              final double topPadding =
-                  widget.topInset + (isUltraShort ? 24.0 : 56.0);
-              return Padding(
-                padding: PaddingController.centeredHorizontalPadding(
-                  availableWidth: constraints.maxWidth,
-                  maxContentWidth: 820.0,
-                  minPadding: 0.0,
-                  top: topPadding,
+    final Widget contentBody = SafeArea(
+      bottom: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final bool isUltraShort = PaddingController.isCompactHeight(
+            context,
+            threshold: 350.0,
+          );
+          final double topPadding =
+              widget.topInset + (isUltraShort ? 24.0 : 56.0);
+          return Padding(
+            padding: PaddingController.centeredHorizontalPadding(
+              availableWidth: constraints.maxWidth,
+              maxContentWidth: 820.0,
+              minPadding: 0.0,
+              top: topPadding,
+            ),
+            child: RepaintBoundary(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(30.0),
+                  topRight: Radius.circular(30.0),
                 ),
-                child: RepaintBoundary(
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(30.0),
-                      topRight: Radius.circular(30.0),
-                    ),
-                    child: Container(
-                      color: colorScheme.surfaceContainer,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Drag Handle Pill
-                          Center(
-                            child: Container(
-                              margin: const EdgeInsets.only(top: 10, bottom: 6),
-                              height: 4,
-                              width: 40,
-                              decoration: BoxDecoration(
-                                color: colorScheme.onSurfaceVariant.withValues(
-                                  alpha: .4,
-                                ),
-                                borderRadius: BorderRadius.circular(100.0),
+                child: Container(
+                  color: colorScheme.surfaceContainer,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Drag Handle Pill
+                      Center(
+                        child: Container(
+                          margin: const EdgeInsets.only(top: 10, bottom: 6),
+                          height: 4,
+                          width: 40,
+                          decoration: BoxDecoration(
+                            color: colorScheme.onSurfaceVariant.withValues(
+                              alpha: .4,
+                            ),
+                            borderRadius: BorderRadius.circular(100.0),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          20.0,
+                          2.0,
+                          20.0,
+                          10.0,
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              'Queue',
+                              style: TextStyle(
+                                fontSize: 22.0,
+                                fontWeight: FontWeight.w700,
+                                color: colorScheme.onSurface,
+                                letterSpacing: -0.5,
                               ),
                             ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              20.0,
-                              2.0,
-                              20.0,
-                              10.0,
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  'Queue',
+                            const Spacer(),
+                            if (tracks.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10.0,
+                                  vertical: 4.0,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.surface,
+                                  borderRadius: BorderRadius.circular(100.0),
+                                ),
+                                child: Text(
+                                  '${tracks.length} ${tracks.length == 1 ? 'track' : 'tracks'}',
                                   style: TextStyle(
-                                    fontSize: 22.0,
-                                    fontWeight: FontWeight.w700,
-                                    color: colorScheme.onSurface,
-                                    letterSpacing: -0.5,
+                                    fontSize: 12.0,
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                                const Spacer(),
-                                if (tracks.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10.0,
-                                      vertical: 4.0,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colorScheme.surface,
-                                      borderRadius: BorderRadius.circular(
-                                        100.0,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      '${tracks.length} ${tracks.length == 1 ? 'track' : 'tracks'}',
-                                      style: TextStyle(
-                                        fontSize: 12.0,
-                                        fontWeight: FontWeight.w600,
-                                        color: colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      // Lazily virtualized Scrollable Queue List
+                      Expanded(
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            ValueListenableBuilder<bool>(
+                              valueListenable: _toolbarExpanded,
+                              builder: (context, isExpanded, scrollChild) {
+                                return M3EFloatingToolbarVerticalNestedScroll(
+                                  expanded: isExpanded,
+                                  onExpand: () => _toolbarExpanded.value = true,
+                                  onCollapse: () =>
+                                      _toolbarExpanded.value = false,
+                                  child: scrollChild!,
+                                );
+                              },
+                              child: NixScrollbar(
+                                controller: widget.controller,
+                                child: NixListView.builder(
+                                  controller: widget.controller,
+                                  enableContainer: false,
+                                  enableAppearAnimation: false,
+                                  enableItemTransitions: true,
+                                  transitionStyle: NixListTransitionStyle.nix,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12.0,
                                   ),
-                              ],
-                            ),
-                          ),
-                          // Lazily virtualized Scrollable Queue List
-                          Expanded(
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                ValueListenableBuilder<bool>(
-                                  valueListenable: _toolbarExpanded,
-                                  builder: (context, isExpanded, scrollChild) {
-                                    return M3EFloatingToolbarVerticalNestedScroll(
-                                      expanded: isExpanded,
-                                      onExpand: () =>
-                                          _toolbarExpanded.value = true,
-                                      onCollapse: () =>
-                                          _toolbarExpanded.value = false,
-                                      child: scrollChild!,
-                                    );
-                                  },
-                                  child: NixScrollbar(
-                                    controller: widget.controller,
-                                    child: NixListView.builder(
-                                      controller: widget.controller,
-                                      enableContainer: false,
-                                      enableAppearAnimation: false,
-                                      enableItemTransitions: true,
-                                      transitionStyle:
-                                          NixListTransitionStyle.nix,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12.0,
-                                      ),
-                                      scrollPadding: const EdgeInsets.only(
-                                        top: 4.0,
-                                        bottom: 104.0,
-                                      ),
-                                      gap: 2.5,
-                                      outerItemRadius: 16.0,
-                                      shrinkWrap: false,
-                                      physics: widget.queueProgressValue > 0.5
-                                          ? const BouncingScrollPhysics(
-                                              parent:
-                                                  AlwaysScrollableScrollPhysics(),
-                                            )
-                                          : const NeverScrollableScrollPhysics(),
+                                  scrollPadding: const EdgeInsets.only(
+                                    top: 4.0,
+                                    bottom: 104.0,
+                                  ),
+                                  gap: 2.5,
+                                  outerItemRadius: 16.0,
+                                  shrinkWrap: false,
+                                  physics: widget.sheetAnimation != null ||
+                                          clampedProgress > 0.5
+                                      ? const BouncingScrollPhysics(
+                                          parent:
+                                              AlwaysScrollableScrollPhysics(),
+                                        )
+                                      : const NeverScrollableScrollPhysics(),
                                       emptyPlaceholder: const Center(
                                         child: Padding(
                                           padding: EdgeInsets.only(
@@ -701,18 +739,38 @@ class _QueueViewState extends State<QueueView> {
                               ),
                             ),
                           ],
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-              );
-            },
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
+    );
+
+    if (widget.sheetAnimation != null) {
+      return AnimatedBuilder(
+        animation: widget.sheetAnimation!,
+        child: contentBody,
+        builder: (context, child) {
+          final double p = _currentQueueProgress;
+          if (p <= 0.001) {
+            return const Offstage(offstage: true, child: SizedBox.shrink());
+          }
+          return Transform.translate(
+            offset: Offset(0, (1 - p) * widget.maxOffset),
+            child: child,
+          );
+        },
+      );
+    }
+
+    return Transform.translate(
+      offset: Offset(0, (1 - clampedProgress) * widget.maxOffset),
+      child: contentBody,
     );
   }
 }

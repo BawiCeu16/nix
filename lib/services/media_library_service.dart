@@ -8,6 +8,7 @@ import 'package:nix/models/music/track.dart';
 import 'package:nix/models/music/album.dart';
 import 'package:nix/models/music/artist.dart';
 import 'package:nix/core/hive_keys.dart';
+import 'package:nix/services/background_worker.dart';
 
 /// Input parameters for isolate library parsing.
 class LibraryParseInput {
@@ -21,12 +22,59 @@ class LibraryParseOutput {
   final List<Album> albums;
   final List<Artist> artists;
   final Map<String, int> albumFirstTrackId;
+  final Map<String, int> artistFirstTrackId;
 
   const LibraryParseOutput(
     this.tracks,
     this.albums,
     this.artists,
-    this.albumFirstTrackId,
+    this.albumFirstTrackId, [
+    this.artistFirstTrackId = const {},
+  ]);
+}
+
+LibraryParseOutput _buildLibraryOutput(List<Track> tracks) {
+  final albumMap = <String, List<Track>>{};
+  final artistMap = <String, List<Track>>{};
+  final albumFirstTrackId = <String, int>{};
+  final artistFirstTrackId = <String, int>{};
+
+  for (final track in tracks) {
+    albumMap.putIfAbsent(track.album, () => []).add(track);
+    artistMap.putIfAbsent(track.artist, () => []).add(track);
+    albumFirstTrackId.putIfAbsent(track.album, () => track.id);
+    artistFirstTrackId.putIfAbsent(track.artist, () => track.id);
+  }
+
+  final artistAlbumCounts = <String, int>{};
+  var albumIdx = 0;
+  final albums = albumMap.entries.map((entry) {
+    final artistName = entry.value.first.artist;
+    artistAlbumCounts[artistName] = (artistAlbumCounts[artistName] ?? 0) + 1;
+    return Album(
+      id: albumIdx++,
+      title: entry.key,
+      artist: artistName,
+      numOfSongs: entry.value.length,
+    );
+  }).toList();
+
+  var artistIdx = 0;
+  final artists = artistMap.entries.map((entry) {
+    return Artist(
+      id: artistIdx++,
+      name: entry.key,
+      numberOfAlbums: artistAlbumCounts[entry.key] ?? 0,
+      numberOfTracks: entry.value.length,
+    );
+  }).toList();
+
+  return LibraryParseOutput(
+    tracks,
+    albums,
+    artists,
+    albumFirstTrackId,
+    artistFirstTrackId,
   );
 }
 
@@ -47,41 +95,7 @@ LibraryParseOutput parseLibraryInIsolate(LibraryParseInput input) {
     );
   }).toList();
 
-  final albumMap = <String, List<Track>>{};
-  final artistMap = <String, List<Track>>{};
-  for (final track in tracks) {
-    albumMap.putIfAbsent(track.album, () => []).add(track);
-    artistMap.putIfAbsent(track.artist, () => []).add(track);
-  }
-
-  var albumIdx = 0;
-  final albums = albumMap.entries.map((entry) {
-    return Album(
-      id: albumIdx++,
-      title: entry.key,
-      artist: entry.value.first.artist,
-      numOfSongs: entry.value.length,
-    );
-  }).toList();
-
-  var artistIdx = 0;
-  final artists = artistMap.entries.map((entry) {
-    return Artist(
-      id: artistIdx++,
-      name: entry.key,
-      numberOfAlbums: albumMap.values
-          .where((tList) => tList.first.artist == entry.key)
-          .length,
-      numberOfTracks: entry.value.length,
-    );
-  }).toList();
-
-  final albumFirstTrackId = <String, int>{};
-  for (final track in tracks) {
-    albumFirstTrackId.putIfAbsent(track.album, () => track.id);
-  }
-
-  return LibraryParseOutput(tracks, albums, artists, albumFirstTrackId);
+  return _buildLibraryOutput(tracks);
 }
 
 /// Encapsulates native MediaStore scanning, permission requests, and isolate parsing.
@@ -150,7 +164,7 @@ class MediaLibraryService {
         )
         .toList();
 
-    return compute(parseLibraryInIsolate, LibraryParseInput(rawSongs));
+    return BackgroundWorker.run(parseLibraryInIsolate, LibraryParseInput(rawSongs));
   }
 
   /// Generates mock tracks for non-mobile platforms (desktop / web debugging).
@@ -212,40 +226,6 @@ class MediaLibraryService {
       ),
     ];
 
-    final albumMap = <String, List<Track>>{};
-    final artistMap = <String, List<Track>>{};
-    for (final track in tracks) {
-      albumMap.putIfAbsent(track.album, () => []).add(track);
-      artistMap.putIfAbsent(track.artist, () => []).add(track);
-    }
-
-    var albumIdx = 0;
-    final albums = albumMap.entries.map((entry) {
-      return Album(
-        id: albumIdx++,
-        title: entry.key,
-        artist: entry.value.first.artist,
-        numOfSongs: entry.value.length,
-      );
-    }).toList();
-
-    var artistIdx = 0;
-    final artists = artistMap.entries.map((entry) {
-      return Artist(
-        id: artistIdx++,
-        name: entry.key,
-        numberOfAlbums: albumMap.values
-            .where((tList) => tList.first.artist == entry.key)
-            .length,
-        numberOfTracks: entry.value.length,
-      );
-    }).toList();
-
-    final albumFirstTrackId = <String, int>{};
-    for (final track in tracks) {
-      albumFirstTrackId.putIfAbsent(track.album, () => track.id);
-    }
-
-    return LibraryParseOutput(tracks, albums, artists, albumFirstTrackId);
+    return _buildLibraryOutput(tracks);
   }
 }

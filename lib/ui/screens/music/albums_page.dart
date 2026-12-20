@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
+import 'package:nix/models/music/album.dart';
 import 'package:nix/models/music/track.dart';
 import 'package:nix_design/nix_design.dart';
 import 'package:on_audio_query_forked/on_audio_query.dart';
@@ -106,53 +107,51 @@ class _AlbumsPageState extends State<AlbumsPage> {
                 final EdgeInsets gridPadding = padding.copyWith(
                   bottom: NixBottomSpacer.calculateHeight(context),
                 );
-                return Consumer<MusicProvider>(
-                  builder: (context, music, child) {
-                    final sortedAlbums = _controller.getSortedAlbums(
-                      music.albums,
-                    );
+                final albums = context.select<MusicProvider, List<Album>>(
+                  (p) => p.albums,
+                );
+                final sortedAlbums = _controller.getSortedAlbums(albums);
+                final music = context.read<MusicProvider>();
 
-                    return NixRefreshableList(
-                      isEmpty: sortedAlbums.isEmpty,
-                      onRefresh: () async => await music.scanDevice(),
-                      emptyState: const NixEmptyState(
-                        icon: FlutterRemix.disc_line,
-                        title: "No albums found",
+                return NixRefreshableList(
+                  isEmpty: sortedAlbums.isEmpty,
+                  onRefresh: () async => await music.scanDevice(),
+                  emptyState: const NixEmptyState(
+                    icon: FlutterRemix.disc_line,
+                    title: "No albums found",
+                  ),
+                  child: NixScrollbar(
+                    child: GridView.builder(
+                      scrollCacheExtent: const .pixels(600.0),
+                      padding: gridPadding,
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
                       ),
-                      child: NixScrollbar(
-                        child: GridView.builder(
-                          scrollCacheExtent: const .pixels(600.0),
-                          padding: gridPadding,
-                          physics: const AlwaysScrollableScrollPhysics(
-                            parent: BouncingScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 200.0,
+                            childAspectRatio: 0.72,
+                            crossAxisSpacing: 12.0,
+                            mainAxisSpacing: 12.0,
                           ),
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 200.0,
-                                childAspectRatio: 0.72,
-                                crossAxisSpacing: 12.0,
-                                mainAxisSpacing: 12.0,
-                              ),
-                          itemCount: sortedAlbums.length,
-                          itemBuilder: (context, index) {
-                            final album = sortedAlbums[index];
-                            final firstTrackId =
-                                music.albumFirstTrackId[album.title];
-                            return AlbumCardTile(
-                              title: album.title,
-                              subtitle: album.artist,
-                              firstTrackId: firstTrackId,
-                              onTap: () => _controller.openAlbumDetails(
-                                context,
-                                album.title,
-                                album.artist,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    );
-                  },
+                      itemCount: sortedAlbums.length,
+                      itemBuilder: (context, index) {
+                        final album = sortedAlbums[index];
+                        final firstTrackId =
+                            music.albumFirstTrackId[album.title];
+                        return AlbumCardTile(
+                          title: album.title,
+                          subtitle: album.artist,
+                          firstTrackId: firstTrackId,
+                          onTap: () => _controller.openAlbumDetails(
+                            context,
+                            album.title,
+                            album.artist,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 );
               },
             ),
@@ -179,18 +178,19 @@ class AlbumTracksPage extends StatefulWidget {
 
 class _AlbumTracksPageState extends State<AlbumTracksPage> {
   late final AlbumsPageController _controller;
-  CDCoverState _cdState = CDCoverState.closed;
+  final ValueNotifier<CDCoverState> _cdState = ValueNotifier<CDCoverState>(
+    CDCoverState.closed,
+  );
   Timer? _cdTimer;
 
   @override
   void initState() {
     super.initState();
     _controller = AlbumsPageController();
-    _cdTimer = Timer(const Duration(milliseconds: 150), () {
+    // Wait for route push transition (~300ms) so the full CD split glide is visible
+    _cdTimer = Timer(const Duration(milliseconds: 320), () {
       if (mounted) {
-        setState(() {
-          _cdState = CDCoverState.halfOpen;
-        });
+        _cdState.value = CDCoverState.halfOpen;
       }
     });
   }
@@ -198,6 +198,7 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
   @override
   void dispose() {
     _cdTimer?.cancel();
+    _cdState.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -206,6 +207,7 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
     required BuildContext context,
     required int? firstTrackId,
     required bool isPlaying,
+    required bool hasCurrentAlbumTrack,
     required double size,
     required bool useCdArtworkStyle,
     required bool splitCdWhenHalfOpen,
@@ -213,43 +215,57 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
     required double cdRotationSpeed,
   }) {
     if (useCdArtworkStyle) {
-      return Hero(
-        tag: 'album_cd_${widget.albumTitle}',
-        child: NixCustomizableCDWidget(
-          size: size,
-          state: _cdState,
-          splitWhenHalfOpen: splitCdWhenHalfOpen,
-          isSpinning: false,
-          rotateSpeed: cdRotationSpeed,
-          seedId: widget.albumTitle,
-          onTap: () {
-            setState(() {
-              _cdState = _cdState == CDCoverState.halfOpen
-                  ? CDCoverState.closed
-                  : CDCoverState.halfOpen;
-            });
-          },
-          coverImage: Stack(
-            fit: StackFit.expand,
-            children: [
-              NixArtwork(
-                id: firstTrackId ?? 0,
-                type: ArtworkType.AUDIO,
-                fit: BoxFit.cover,
-              ),
-              Transform.scale(
-                scale: 1.15,
-                child: Image.asset(
-                  'assets/cd_effects/cd_cover.png',
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ],
-          ),
-          discImage: NixArtwork(
+      // Reuse 320x320 decoded cd_cover.png entry warmed by AlbumCardTile when possible
+      final int assetCachePx = size <= 240 ? 320 : (size * 2).round().clamp(320, 560);
+      final Widget coverChild = Stack(
+        fit: StackFit.expand,
+        children: [
+          NixArtwork(
             id: firstTrackId ?? 0,
             type: ArtworkType.AUDIO,
             fit: BoxFit.cover,
+            cacheExtent: size,
+          ),
+          Transform.scale(
+            scale: 1.15,
+            child: Image.asset(
+              'assets/cd_effects/cd_cover.png',
+              fit: BoxFit.cover,
+              cacheWidth: assetCachePx,
+              cacheHeight: assetCachePx,
+            ),
+          ),
+        ],
+      );
+      final Widget discChild = NixArtwork(
+        id: firstTrackId ?? 0,
+        type: ArtworkType.AUDIO,
+        fit: BoxFit.cover,
+        cacheExtent: size,
+      );
+
+      return Hero(
+        tag: 'album_cd_${widget.albumTitle}',
+        child: ValueListenableBuilder<CDCoverState>(
+          valueListenable: _cdState,
+          builder: (context, cdState, _) => NixCustomizableCDWidget(
+            size: size,
+            state: cdState,
+            splitWhenHalfOpen: splitCdWhenHalfOpen,
+            isSpinning:
+                cdState != CDCoverState.closed &&
+                isPlaying &&
+                rotateCdWhenPlaying,
+            resetRotation: !hasCurrentAlbumTrack,
+            rotateSpeed: cdRotationSpeed,
+            seedId: widget.albumTitle,
+            onTap: () {
+              _cdState.value = _cdState.value == CDCoverState.halfOpen
+                  ? CDCoverState.closed
+                  : CDCoverState.halfOpen;
+            },
+            coverImage: coverChild,
+            discImage: discChild,
           ),
         ),
       );
@@ -293,213 +309,124 @@ class _AlbumTracksPageState extends State<AlbumTracksPage> {
     final isPlaying = context.select<CurrentMusicProvider, bool>(
       (p) => p.isPlaying && p.currentTrack?.album == widget.albumTitle,
     );
+    final hasCurrentAlbumTrack = context.select<CurrentMusicProvider, bool>(
+      (p) => p.currentTrack?.album == widget.albumTitle,
+    );
+
+    final tracks = context.select<MusicProvider, List<Track>>(
+      (p) => p.getTracksByAlbum(widget.albumTitle),
+    );
+    final firstTrackId = tracks.isNotEmpty ? tracks.first.id : null;
 
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
         return Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-          body: Consumer<MusicProvider>(
-            builder: (context, music, child) {
-              final tracks = music.tracks
-                  .where((t) => t.album == widget.albumTitle)
-                  .toList();
-              final firstTrackId = tracks.isNotEmpty ? tracks.first.id : null;
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final Size mediaSize = MediaQuery.sizeOf(context);
+              final EdgeInsets safePad = MediaQuery.paddingOf(context);
+              final bool isLandscape = mediaSize.width > mediaSize.height;
+              final double safeHeight = math.max(
+                0.0,
+                constraints.maxHeight - safePad.top,
+              );
+              final double cdSize = !isLandscape
+                  ? 220.0
+                  : (safeHeight < 550.0
+                        ? (safeHeight * 0.34).clamp(110.0, 148.0)
+                        : (safeHeight * 0.36).clamp(180.0, 260.0));
 
-              return LayoutBuilder(
-                builder: (context, constraints) {
-                  final bool isWide = constraints.maxWidth >= 600;
+              final Widget cdWidget = _buildCdWidget(
+                context: context,
+                firstTrackId: firstTrackId,
+                isPlaying: isPlaying,
+                hasCurrentAlbumTrack: hasCurrentAlbumTrack,
+                size: cdSize,
+                useCdArtworkStyle: useCdArtworkStyle,
+                splitCdWhenHalfOpen: splitCdWhenHalfOpen,
+                rotateCdWhenPlaying: rotateCdWhenPlaying,
+                cdRotationSpeed: cdRotationSpeed,
+              );
 
-                  if (!isWide) {
-                    final Widget cdWidget = _buildCdWidget(
-                      context: context,
-                      firstTrackId: firstTrackId,
-                      isPlaying: isPlaying,
-                      size: 220,
-                      useCdArtworkStyle: useCdArtworkStyle,
-                      splitCdWhenHalfOpen: splitCdWhenHalfOpen,
-                      rotateCdWhenPlaying: rotateCdWhenPlaying,
-                      cdRotationSpeed: cdRotationSpeed,
-                    );
-
-                    return NestedScrollView(
-                      floatHeaderSlivers: true,
-                      headerSliverBuilder: (context, innerBoxIsScrolled) {
-                        return [
-                          SliverAppBar(
-                            title: Text(widget.albumTitle),
-                            backgroundColor: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainer,
-                            scrolledUnderElevation: 0,
-                            centerTitle: true,
-                            pinned: false,
-                            floating: true,
-                            snap: true,
-                            forceElevated: innerBoxIsScrolled,
-                          ),
-                        ];
-                      },
-                      body: NixScrollbar(
-                        child: CustomScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: NixPageHeader(
-                                title: widget.albumTitle,
-                                subtitle:
-                                    '${widget.albumArtist} • ${tracks.length} Tracks',
-                                customArtwork: cdWidget,
-                                actionRow: NixActionRow(
-                                  playLabel: 'Play',
-                                  onShuffle: () => _controller.shuffleAlbum(
-                                    context,
-                                    tracks,
-                                    widget.albumTitle,
-                                  ),
-                                  onPlay: () {
-                                    if (tracks.isNotEmpty) {
-                                      _controller.playAlbumTrack(
-                                        context,
-                                        tracks.first,
-                                        tracks,
-                                        widget.albumTitle,
-                                      );
-                                    }
-                                  },
-                                ),
-                              ),
-                            ),
-                            SliverPadding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              sliver: _buildAlbumTracksList(tracks),
-                            ),
-                            const NixBottomSpacer.sliver(),
-                          ],
+              return NestedScrollView(
+                floatHeaderSlivers: true,
+                headerSliverBuilder: (context, innerBoxIsScrolled) {
+                  return [
+                    SliverAppBar(
+                      title: Text(widget.albumTitle),
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainer,
+                      scrolledUnderElevation: 0,
+                      centerTitle: true,
+                      pinned: false,
+                      floating: true,
+                      snap: true,
+                      forceElevated: innerBoxIsScrolled,
+                    ),
+                  ];
+                },
+                body: PaddingController.centeredResponsiveBody(
+                  maxContentWidth: 880.0,
+                  minPadding: 12.0,
+                  builder: (context, padding) {
+                    if (tracks.isEmpty) {
+                      return const SafeArea(
+                        top: false,
+                        bottom: false,
+                        child: NixEmptyState(
+                          icon: FlutterRemix.disc_line,
+                          title: 'No tracks found',
                         ),
-                      ),
-                    );
-                  }
-
-                  // Landscape 2-column split view (>= 600px)
-                  final double leftWidth = (constraints.maxWidth * 0.38).clamp(
-                    260.0,
-                    320.0,
-                  );
-                  final double maxArtworkSize = math.max(
-                    130.0,
-                    leftWidth - 40.0,
-                  );
-                  final double artworkSize = math
-                      .min(maxArtworkSize, constraints.maxHeight * 0.56)
-                      .clamp(130.0, 280.0);
-
-                  final cdWidget = _buildCdWidget(
-                    context: context,
-                    firstTrackId: firstTrackId,
-                    isPlaying: isPlaying,
-                    size: artworkSize,
-                    useCdArtworkStyle: useCdArtworkStyle,
-                    splitCdWhenHalfOpen: splitCdWhenHalfOpen,
-                    rotateCdWhenPlaying: rotateCdWhenPlaying,
-                    cdRotationSpeed: cdRotationSpeed,
-                  );
-
-                  return SafeArea(
-                    top: false,
-                    bottom: false,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Left Column: Artwork, Info, Actions
-                        SizedBox(
-                          width: leftWidth,
-                          height: double.infinity,
-                          child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: BackButton(),
+                      );
+                    }
+                    return NixScrollbar(
+                      child: CustomScrollView(
+                        scrollCacheExtent: const .pixels(600.0),
+                        physics: const BouncingScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: NixPageHeader(
+                              title: widget.albumTitle,
+                              subtitle:
+                                  '${widget.albumArtist} • ${tracks.length} Tracks',
+                              customArtwork: cdWidget,
+                              artworkSize: isLandscape ? cdSize : null,
+                              actionRow: NixActionRow(
+                                playLabel: 'Play',
+                                onShuffle: () => _controller.shuffleAlbum(
+                                  context,
+                                  tracks,
+                                  widget.albumTitle,
                                 ),
-                                NixPageHeader(
-                                  title: widget.albumTitle,
-                                  subtitle:
-                                      '${widget.albumArtist} • ${tracks.length} Tracks',
-                                  customArtwork: cdWidget,
-                                  artworkSize: artworkSize,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                  ),
-                                  actionRow: NixActionRow(
-                                    playLabel: "Play",
-                                    onShuffle: () => _controller.shuffleAlbum(
+                                onPlay: () {
+                                  if (tracks.isNotEmpty) {
+                                    _controller.playAlbumTrack(
                                       context,
+                                      tracks.first,
                                       tracks,
                                       widget.albumTitle,
-                                    ),
-                                    onPlay: () {
-                                      if (tracks.isNotEmpty) {
-                                        _controller.playAlbumTrack(
-                                          context,
-                                          tracks.first,
-                                          tracks,
-                                          widget.albumTitle,
-                                        );
-                                      }
-                                    },
-                                  ),
-                                ),
-                                const NixBottomSpacer(),
-                              ],
+                                    );
+                                  }
+                                },
+                              ),
                             ),
                           ),
-                        ),
-                        const VerticalDivider(width: 1, thickness: 0.5),
-                        // Right Column: Independent Scrollable Tracklist
-                        Expanded(
-                          child: tracks.isEmpty
-                              ? const Center(
-                                  child: NixEmptyState(
-                                    icon: FlutterRemix.disc_line,
-                                    title: "No tracks found",
-                                  ),
-                                )
-                              : LayoutBuilder(
-                                  builder: (context, rightConstraints) =>
-                                      NixScrollbar(
-                                        child: CustomScrollView(
-                                          physics:
-                                              const BouncingScrollPhysics(),
-                                          slivers: [
-                                            SliverPadding(
-                                              padding:
-                                                  PaddingController.centeredHorizontalPadding(
-                                                    availableWidth:
-                                                        rightConstraints
-                                                            .maxWidth,
-                                                    maxContentWidth: 880.0,
-                                                    minPadding: 12.0,
-                                                  ),
-                                              sliver: _buildAlbumTracksList(
-                                                tracks,
-                                              ),
-                                            ),
-                                            const NixBottomSpacer.sliver(),
-                                          ],
-                                        ),
-                                      ),
-                                ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                          SliverPadding(
+                            padding: EdgeInsets.only(
+                              left: padding.left,
+                              right: padding.right,
+                            ),
+                            sliver: _buildAlbumTracksList(tracks),
+                          ),
+                          const NixBottomSpacer.sliver(),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               );
             },
           ),

@@ -63,7 +63,7 @@ void main() {
       );
     });
 
-    testWidgets('2. Repeated breakpoint transition (599x400 <-> 600x400) switches cleanly without StackOverflowError or any exceptions', (tester) async {
+    testWidgets('2. Repeated breakpoint transition (599x400 <-> 600x400) keeps unified NestedScrollView cleanly without exceptions', (tester) async {
       tester.setViewport(const Size(599, 400));
       await tester.pumpWidget(wrapWithE2EProviders(
         PlaylistViewPage(
@@ -78,43 +78,16 @@ void main() {
       expect(find.byType(NestedScrollView), findsOneWidget);
       expect(find.byType(SliverAppBar), findsOneWidget);
 
-      // Transition cycle 1: 599 -> 600
-      tester.setViewport(const Size(600, 400));
-      await tester.pumpAndSettle();
-      tester.expectNoOverflow();
-      expect(find.byType(NestedScrollView), findsNothing);
-      expect(find.byType(SliverAppBar), findsNothing);
-      expect(find.byType(NixListView), findsOneWidget);
-
-      // Transition cycle 2: 600 -> 599
-      tester.setViewport(const Size(599, 400));
-      await tester.pumpAndSettle();
-      tester.expectNoOverflow();
-      expect(find.byType(NestedScrollView), findsOneWidget);
-      expect(find.byType(SliverAppBar), findsOneWidget);
-
-      // Transition cycle 3: 599 -> 600
-      tester.setViewport(const Size(600, 400));
-      await tester.pumpAndSettle();
-      tester.expectNoOverflow();
-      expect(find.byType(NestedScrollView), findsNothing);
-      expect(find.byType(SliverAppBar), findsNothing);
-      expect(find.byType(NixListView), findsOneWidget);
-
-      // Transition cycle 4: 600 -> 599
-      tester.setViewport(const Size(599, 400));
-      await tester.pumpAndSettle();
-      tester.expectNoOverflow();
-      expect(find.byType(NestedScrollView), findsOneWidget);
-      expect(find.byType(SliverAppBar), findsOneWidget);
-
-      // Transition cycle 5: 599 -> 600
-      tester.setViewport(const Size(600, 400));
-      await tester.pumpAndSettle();
-      tester.expectNoOverflow();
-      expect(find.byType(NestedScrollView), findsNothing);
-      expect(find.byType(SliverAppBar), findsNothing);
-      expect(find.byType(NixListView), findsOneWidget);
+      // Transition cycles: 599 <-> 600 keep unified non-split layout
+      for (int i = 0; i < 4; i++) {
+        tester.setViewport(Size(i.isEven ? 600 : 599, 400));
+        await tester.pumpAndSettle();
+        tester.expectNoOverflow();
+        expect(find.byType(NestedScrollView), findsOneWidget);
+        expect(find.byType(SliverAppBar), findsOneWidget);
+        expect(find.byType(VerticalDivider), findsNothing);
+        expect(find.byType(NixListView), findsOneWidget);
+      }
     });
 
     const landscapeViewports = [
@@ -129,7 +102,7 @@ void main() {
     ];
 
     for (final (label, size) in landscapeViewports) {
-      testWidgets('3. Landscape $label renders with 0 NestedScrollView, 0 SliverAppBar, and 0 overflows', (tester) async {
+      testWidgets('3. Landscape $label renders unified NestedScrollView + SliverAppBar + SafeArea with 0 overflows', (tester) async {
         tester.setViewport(size);
         await tester.pumpWidget(wrapWithE2EProviders(
           PlaylistViewPage(
@@ -141,29 +114,20 @@ void main() {
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
-        // Check widget hierarchy constraints
         expect(
           find.byType(NestedScrollView),
-          findsNothing,
-          reason: 'Landscape mode ($label) must contain 0 NestedScrollView instances',
+          findsOneWidget,
+          reason: 'Unified detail screen ($label) uses NestedScrollView',
         );
         expect(
           find.byType(SliverAppBar),
-          findsNothing,
-          reason: 'Landscape mode ($label) must contain 0 SliverAppBar instances',
+          findsOneWidget,
+          reason: 'Unified detail screen ($label) uses SliverAppBar',
         );
-
-        // Check required split view components
-        expect(find.byType(BackButton), findsOneWidget);
-        expect(find.byType(VerticalDivider), findsOneWidget);
+        expect(find.byType(VerticalDivider), findsNothing);
         expect(find.byType(NixListView), findsOneWidget);
 
-        // Scroll both columns to ensure no hidden overflow or scroll errors
         await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
-        await tester.pumpAndSettle();
-        tester.expectNoOverflow();
-
-        await tester.fling(find.byType(SingleChildScrollView).first, const Offset(0, -200), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
       });

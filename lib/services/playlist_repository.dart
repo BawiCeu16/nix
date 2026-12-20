@@ -8,12 +8,15 @@ import 'package:nix/core/hive_keys.dart';
 /// Manages Hive-backed storage and CRUD operations for user playlists.
 class PlaylistRepository {
   /// Loads all playlists from the Hive box, matching saved track IDs with available library tracks.
-  List<Playlist> loadPlaylists(List<Track> availableTracks) {
+  List<Playlist> loadPlaylists(
+    List<Track> availableTracks, {
+    Map<int, Track>? trackById,
+  }) {
     final playlists = <Playlist>[];
     if (!Hive.isBoxOpen(HiveKeys.playlistsBox)) return playlists;
 
     final box = Hive.box<String>(HiveKeys.playlistsBox);
-    final trackMap = {for (final t in availableTracks) t.id: t};
+    final trackMap = trackById ?? {for (final t in availableTracks) t.id: t};
 
     for (final key in box.keys) {
       final jsonStr = box.get(key);
@@ -26,12 +29,13 @@ class PlaylistRepository {
             data['createdAt'] as int,
           );
           final trackIdsList = data['trackIds'] as List<dynamic>;
-          final trackIds = trackIdsList.map((e) => e as int).toList();
-
-          final playlistTracks = trackIds
-              .where((id) => trackMap.containsKey(id))
-              .map((id) => trackMap[id]!)
-              .toList();
+          final playlistTracks = <Track>[];
+          for (final rawId in trackIdsList) {
+            final track = trackMap[rawId as int];
+            if (track != null) {
+              playlistTracks.add(track);
+            }
+          }
 
           playlists.add(
             Playlist(

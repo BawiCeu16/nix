@@ -15,6 +15,11 @@ class AlbumsPageController extends ChangeNotifier {
   bool _isAscending = true;
   bool get isAscending => _isAscending;
 
+  List<Album>? _lastSource;
+  AlbumSort? _lastSort;
+  bool? _lastAscending;
+  List<Album> _cachedSorted = const [];
+
   void setSort(AlbumSort newSort) {
     if (_sort != newSort) {
       _sort = newSort;
@@ -28,6 +33,12 @@ class AlbumsPageController extends ChangeNotifier {
   }
 
   List<Album> getSortedAlbums(List<Album> albums) {
+    if (identical(albums, _lastSource) &&
+        _sort == _lastSort &&
+        _isAscending == _lastAscending) {
+      return _cachedSorted;
+    }
+
     final list = List<Album>.from(albums);
     switch (_sort) {
       case AlbumSort.name:
@@ -41,11 +52,10 @@ class AlbumsPageController extends ChangeNotifier {
         break;
     }
 
-    if (!_isAscending) {
-      return list.reversed.toList();
-    }
-
-    return list;
+    _lastSource = albums;
+    _lastSort = _sort;
+    _lastAscending = _isAscending;
+    return _cachedSorted = _isAscending ? list : list.reversed.toList();
   }
 
   void openAlbumDetails(

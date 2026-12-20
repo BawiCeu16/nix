@@ -21,8 +21,10 @@ class PlaybackSpeedDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
-    final music = context.watch<CurrentMusicProvider>();
+    final speedState = context
+        .select<SettingsProvider, ({double speed, bool reset})>(
+          (s) => (speed: s.playbackSpeed, reset: s.resetSpeedOnNewTrack),
+        );
     final colorScheme = Theme.of(context).colorScheme;
 
     return Column(
@@ -34,7 +36,7 @@ class PlaybackSpeedDialog extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              "Playback Speed (${settings.playbackSpeed.toStringAsFixed(1)}x)",
+              "Playback Speed (${speedState.speed.toStringAsFixed(1)}x)",
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.bold,
@@ -44,14 +46,14 @@ class PlaybackSpeedDialog extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         NixSlider(
-          value: settings.playbackSpeed,
+          value: speedState.speed,
           min: 0.5,
           max: 2.0,
           divisions: 15,
-          label: '${settings.playbackSpeed.toStringAsFixed(1)}x',
+          label: '${speedState.speed.toStringAsFixed(1)}x',
           onChanged: (v) {
-            settings.setPlaybackSpeed(v);
-            music.setSpeed(v);
+            context.read<SettingsProvider>().setPlaybackSpeed(v);
+            context.read<CurrentMusicProvider>().setSpeed(v);
           },
         ),
         const SizedBox(height: 16),
@@ -63,8 +65,9 @@ class PlaybackSpeedDialog extends StatelessWidget {
               context,
               title: "Reset on New Track",
               icon: FlutterRemix.refresh_line,
-              value: settings.resetSpeedOnNewTrack,
-              onChanged: (v) => settings.setResetSpeedOnNewTrack(v),
+              value: speedState.reset,
+              onChanged: (v) =>
+                  context.read<SettingsProvider>().setResetSpeedOnNewTrack(v),
             ),
           ],
         ),

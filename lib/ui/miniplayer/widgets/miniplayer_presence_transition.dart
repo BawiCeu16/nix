@@ -85,8 +85,8 @@ class _MiniplayerPresenceTransitionState
 
         return IgnorePointer(
           ignoring: !widget.hasTrack || opacity < 0.99,
-          child: Opacity(
-            opacity: opacity.clamp(0.0, 1.0),
+          child: FadeTransition(
+            opacity: _fadeController,
             child: activeChild,
           ),
         );

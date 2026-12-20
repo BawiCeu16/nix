@@ -1,5 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:nix/providers/current_music_provider.dart';
 import 'package:nix/providers/will_pop_provider.dart';
@@ -20,8 +22,22 @@ class NavigationScreenController extends ChangeNotifier {
     GlobalKey<NavigatorState>(),
   ];
 
+  late final List<_TabCanPopListenable> _tabCanPopListenables = List.generate(
+    navigatorKeys.length,
+    (index) => _TabCanPopListenable(() => _canTabHandleBack(index)),
+  );
+
+  late final List<_TabRouteBackObserver> _tabObservers = List.generate(
+    navigatorKeys.length,
+    (index) =>
+        _TabRouteBackObserver(canPopNotifier: _tabCanPopListenables[index]),
+  );
+
   CurrentMusicProvider? _musicProvider;
   late final VoidCallback _playbackListener;
+  ModalRoute<dynamic>? _rootRoute;
+  Animation<double>? _rootSecondaryAnimation;
+  bool _syncScheduled = false;
   bool _isDisposed = false;
   bool get isDisposed => _isDisposed;
 
@@ -39,6 +55,7 @@ class NavigationScreenController extends ChangeNotifier {
       final bool isOpen = animation.value > 0.01;
       if (isOpen != _isPlayerOpen) {
         _isPlayerOpen = isOpen;
+        _syncTabBackGates();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!_isDisposed) {
             notifyListeners();
@@ -61,12 +78,79 @@ class NavigationScreenController extends ChangeNotifier {
 
   void didChangeDependencies(BuildContext context) {
     if (_isDisposed) return;
-    final newProvider =
-        Provider.of<CurrentMusicProvider>(context, listen: false);
+    final newProvider = Provider.of<CurrentMusicProvider>(
+      context,
+      listen: false,
+    );
     if (_musicProvider != newProvider) {
       _musicProvider?.removeListener(_playbackListener);
       _musicProvider = newProvider;
       _musicProvider?.addListener(_playbackListener);
+    }
+    _attachRootRoute(ModalRoute.of(context));
+  }
+
+  /// Subscribes to root route currentness changes so tab back gates stay in
+  /// sync when root dialogs/overlays are pushed or dismissed.
+  void syncRouteState(BuildContext context) {
+    if (_isDisposed) return;
+    ModalRoute.isCurrentOf(context);
+    _attachRootRoute(ModalRoute.of(context));
+    _syncTabBackGates();
+  }
+
+  void _attachRootRoute(ModalRoute<dynamic>? route) {
+    if (_rootRoute == route) return;
+    _rootSecondaryAnimation?.removeStatusListener(
+      _onRootSecondaryAnimationStatusChanged,
+    );
+    _rootRoute = route;
+    _rootSecondaryAnimation = route?.secondaryAnimation;
+    _rootSecondaryAnimation?.addStatusListener(
+      _onRootSecondaryAnimationStatusChanged,
+    );
+    _syncTabBackGates();
+  }
+
+  void _detachRootRoute() {
+    _rootSecondaryAnimation?.removeStatusListener(
+      _onRootSecondaryAnimationStatusChanged,
+    );
+    _rootSecondaryAnimation = null;
+    _rootRoute = null;
+  }
+
+  void _onRootSecondaryAnimationStatusChanged(AnimationStatus _) {
+    _syncTabBackGates();
+  }
+
+  bool _canTabHandleBack(int index) {
+    if (_isDisposed) return false;
+    if (index != _selectedIndex) return false;
+    if (_rootRoute != null && !_rootRoute!.isCurrent) return false;
+    if (animation.value > 0.01 || _isPlayerOpen) return false;
+    return true;
+  }
+
+  void _syncTabBackGates() {
+    if (_isDisposed) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (_syncScheduled) return;
+      _syncScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _syncScheduled = false;
+        _notifyTabBackGates();
+      });
+      return;
+    }
+    _notifyTabBackGates();
+  }
+
+  void _notifyTabBackGates() {
+    if (_isDisposed) return;
+    for (final listenable in _tabCanPopListenables) {
+      listenable.notifyIfChanged();
     }
   }
 
@@ -78,12 +162,21 @@ class NavigationScreenController extends ChangeNotifier {
           animation.value = 0.0;
         }
       });
+    } else if (provider.currentTrack == null && animation.value > 0.0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_isDisposed &&
+            (_musicProvider?.currentTrack == null) &&
+            animation.value > 0.0) {
+          animation.value = 0.0;
+        }
+      });
     }
   }
 
   void setSelectedIndex(int index) {
     if (_selectedIndex != index) {
       _selectedIndex = index;
+      _syncTabBackGates();
       notifyListeners();
     }
   }
@@ -113,29 +206,29 @@ class NavigationScreenController extends ChangeNotifier {
     );
     if (didPop) return;
 
-    // 1. Handle dialogs or pages pushed on top of the root navigator first
+    // 1. Handle dialogs or pages pushed on top of the root navigator first.
     final route = ModalRoute.of(context);
     if (route != null && !route.isCurrent) {
       debugPrint(
         "NavigationScreenController: popping top route on root navigator",
       );
-      Navigator.of(context, rootNavigator: true).pop();
+      await Navigator.of(context, rootNavigator: true).maybePop();
       return;
     }
 
-    // 2. Ask the provider if the player is open and needs to be closed
+    // 2. Ask the provider if the player is open and needs to be closed.
     final canPopApp = willPop.handler != null ? willPop.handler!() : true;
     debugPrint("NavigationScreenController: canPopApp: $canPopApp");
     if (!canPopApp) return;
 
-    // 3. If player is closed, check if the current tab has a page to go back to
+    // 3. If player is closed, check if the current tab has a page to go back to.
     final currentNavigator = navigatorKeys[_selectedIndex].currentState;
     if (currentNavigator != null && currentNavigator.canPop()) {
-      currentNavigator.pop();
-      return;
+      final handled = await currentNavigator.maybePop();
+      if (handled) return;
     }
 
-    // 4. If at the root of the tab and player is closed, allow app to close
+    // 4. If at the root of the tab and player is closed, allow app to close.
     SystemNavigator.pop();
   }
 
@@ -144,29 +237,30 @@ class NavigationScreenController extends ChangeNotifier {
     required int index,
     required Widget page,
   }) {
-    final route = ModalRoute.of(context);
-    final isCurrent = route == null || route.isCurrent;
-    final canPopTab = isCurrent && !_isPlayerOpen;
-
-    return PopScope(
-      canPop: canPopTab,
-      child: Navigator(
-        key: navigatorKeys[index],
-        onGenerateRoute: (settings) {
-          return MaterialPageRoute(
-            builder: (context) => page,
-            settings: settings,
-          );
-        },
-      ),
+    return Navigator(
+      key: navigatorKeys[index],
+      observers: [_tabObservers[index]],
+      onGenerateRoute: (settings) {
+        return MaterialPageRoute(
+          builder: (context) => page,
+          settings: settings,
+        );
+      },
     );
   }
 
   void disposeController([BuildContext? context]) {
     if (_isDisposed) return;
     _isDisposed = true;
+    _detachRootRoute();
     _musicProvider?.removeListener(_playbackListener);
     _musicProvider = null;
+    for (final observer in _tabObservers) {
+      observer.dispose();
+    }
+    for (final listenable in _tabCanPopListenables) {
+      listenable.dispose();
+    }
     animation.dispose();
   }
 
@@ -175,4 +269,94 @@ class NavigationScreenController extends ChangeNotifier {
     disposeController();
     super.dispose();
   }
+}
+
+/// Live [ValueListenable] reporting whether routes pushed in a tab navigator
+/// may handle predictive back gestures right now.
+class _TabCanPopListenable extends ChangeNotifier
+    implements ValueListenable<bool> {
+  _TabCanPopListenable(this._evaluate);
+
+  final bool Function() _evaluate;
+  bool _lastNotifiedValue = false;
+
+  @override
+  bool get value => _evaluate();
+
+  void notifyIfChanged() {
+    final bool current = value;
+    if (current != _lastNotifiedValue) {
+      _lastNotifiedValue = current;
+      notifyListeners();
+    }
+  }
+}
+
+/// Attaches a shared [PopEntry] to pushed routes inside a tab [Navigator] so
+/// predictive back gestures cannot bypass root dialogs, overlays, or the open
+/// NowPlaying sheet.
+class _TabRouteBackObserver extends NavigatorObserver {
+  _TabRouteBackObserver({required this.canPopNotifier});
+
+  final ValueListenable<bool> canPopNotifier;
+  final Map<ModalRoute<dynamic>, _TabRoutePopEntry> _entries = {};
+
+  void _attach(Route<dynamic>? route) {
+    if (route is! ModalRoute<dynamic> || _entries.containsKey(route)) return;
+    final entry = _TabRoutePopEntry(canPopNotifier: canPopNotifier);
+    _entries[route] = entry;
+    route.registerPopEntry(entry);
+  }
+
+  void _detach(Route<dynamic>? route) {
+    if (route is! ModalRoute<dynamic>) return;
+    final entry = _entries.remove(route);
+    if (entry != null) {
+      route.unregisterPopEntry(entry);
+    }
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (previousRoute != null) {
+      _attach(route);
+    }
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    _detach(oldRoute);
+    if (newRoute != null && !newRoute.isFirst) {
+      _attach(newRoute);
+    }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _detach(route);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _detach(route);
+  }
+
+  void dispose() {
+    for (final mapEntry in _entries.entries.toList()) {
+      if (mapEntry.key.navigator != null) {
+        mapEntry.key.unregisterPopEntry(mapEntry.value);
+      }
+    }
+    _entries.clear();
+  }
+}
+
+class _TabRoutePopEntry extends PopEntry<Object?> {
+  _TabRoutePopEntry({required this.canPopNotifier});
+
+  @override
+  final ValueListenable<bool> canPopNotifier;
+
+  @override
+  void onPopInvokedWithResult(bool didPop, Object? result) {}
 }

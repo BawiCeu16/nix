@@ -15,6 +15,11 @@ class ArtistsPageController extends ChangeNotifier {
   bool _isAscending = true;
   bool get isAscending => _isAscending;
 
+  List<Artist>? _lastSource;
+  ArtistSort? _lastSort;
+  bool? _lastAscending;
+  List<Artist> _cachedSorted = const [];
+
   void setSort(ArtistSort newSort) {
     if (_sort != newSort) {
       _sort = newSort;
@@ -28,6 +33,12 @@ class ArtistsPageController extends ChangeNotifier {
   }
 
   List<Artist> getSortedArtists(List<Artist> artists) {
+    if (identical(artists, _lastSource) &&
+        _sort == _lastSort &&
+        _isAscending == _lastAscending) {
+      return _cachedSorted;
+    }
+
     final list = List<Artist>.from(artists);
     switch (_sort) {
       case ArtistSort.name:
@@ -38,11 +49,10 @@ class ArtistsPageController extends ChangeNotifier {
         break;
     }
 
-    if (!_isAscending) {
-      return list.reversed.toList();
-    }
-
-    return list;
+    _lastSource = artists;
+    _lastSort = _sort;
+    _lastAscending = _isAscending;
+    return _cachedSorted = _isAscending ? list : list.reversed.toList();
   }
 
   void openArtistDetails(BuildContext context, String artistName) {

@@ -32,8 +32,9 @@ class TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final currentMusic = context.watch<CurrentMusicProvider>();
-    final playlistName = currentMusic.currentTrack?.album ?? '';
+    final playlistName = context.select<CurrentMusicProvider, String>(
+      (p) => p.currentTrack?.album ?? '',
+    );
 
     final Widget content = Padding(
       padding: isLandscape
@@ -83,7 +84,7 @@ class TopBar extends StatelessWidget {
           IconButton.filledTonal(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             onPressed: () {
-              final track = currentMusic.currentTrack;
+              final track = context.read<CurrentMusicProvider>().currentTrack;
               if (track == null) return;
 
               final music = context.read<MusicProvider>();
@@ -179,14 +180,16 @@ class TopBar extends StatelessWidget {
       ),
     );
 
+    final Widget body = Transform.translate(
+      offset: Offset(0, (1 - bounceProgressValue) * -100),
+      child: isLandscape ? content : SafeArea(child: content),
+    );
+
     return Material(
       type: MaterialType.transparency,
       child: Opacity(
-        opacity: topRowOpacity,
-        child: Transform.translate(
-          offset: Offset(0, (1 - bounceProgressValue) * -100),
-          child: isLandscape ? content : SafeArea(child: content),
-        ),
+        opacity: topRowOpacity >= 0.999 ? 1.0 : topRowOpacity.clamp(0.0, 1.0),
+        child: body,
       ),
     );
   }

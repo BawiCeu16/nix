@@ -108,7 +108,7 @@ class _HomePageState extends State<HomePage> {
                               isCompact ? 10.0 : 16.0,
                             ),
                             title: Text(
-                              'Home',
+                              'nix',
                               style: Theme.of(context).textTheme.headlineMedium
                                   ?.copyWith(
                                     fontWeight: FontWeight.bold,

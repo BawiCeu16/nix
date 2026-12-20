@@ -72,18 +72,42 @@ void main() {
       await tester.pump();
       expect(find.text('MiniplayerContent'), findsOneWidget);
 
-      final initialOpacity = tester.widget<Opacity>(find.byType(Opacity)).opacity;
+      final initialOpacity = tester
+          .widget<FadeTransition>(
+            find.descendant(
+              of: find.byType(MiniplayerPresenceTransition),
+              matching: find.byType(FadeTransition),
+            ),
+          )
+          .opacity
+          .value;
       expect(initialOpacity, greaterThanOrEqualTo(0.0));
       expect(initialOpacity, lessThanOrEqualTo(1.0));
 
       // Advance halfway
       await tester.pump(const Duration(milliseconds: 150));
-      final midOpacity = tester.widget<Opacity>(find.byType(Opacity)).opacity;
+      final midOpacity = tester
+          .widget<FadeTransition>(
+            find.descendant(
+              of: find.byType(MiniplayerPresenceTransition),
+              matching: find.byType(FadeTransition),
+            ),
+          )
+          .opacity
+          .value;
       expect(midOpacity, greaterThan(initialOpacity));
 
       // Complete transition
-      await tester.pump(const Duration(milliseconds: 250));
-      final finalOpacity = tester.widget<Opacity>(find.byType(Opacity)).opacity;
+      await tester.pumpAndSettle();
+      final finalOpacity = tester
+          .widget<FadeTransition>(
+            find.descendant(
+              of: find.byType(MiniplayerPresenceTransition),
+              matching: find.byType(FadeTransition),
+            ),
+          )
+          .opacity
+          .value;
       expect(finalOpacity, equals(1.0));
     });
 
@@ -130,7 +154,15 @@ void main() {
 
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('MiniplayerContent'), findsOneWidget);
-      final fadeOpacity = tester.widget<Opacity>(find.byType(Opacity)).opacity;
+      final fadeOpacity = tester
+          .widget<FadeTransition>(
+            find.descendant(
+              of: find.byType(MiniplayerPresenceTransition),
+              matching: find.byType(FadeTransition),
+            ),
+          )
+          .opacity
+          .value;
       expect(fadeOpacity, lessThan(1.0));
       expect(fadeOpacity, greaterThan(0.0));
 
@@ -336,17 +368,24 @@ void main() {
           const Size(844, 390),
           const FakeViewPadding(bottom: 21),
         );
-        await updateSetting(
-          () => ctx.settingsProvider.setShowMiniplayerShadow(true),
-        );
-        await updateSetting(
-          () => ctx.settingsProvider.setMiniplayerShadowStyle(
-            MiniplayerShadowStyle.expressive,
-          ),
-        );
-        await updateSetting(
-          () => ctx.settingsProvider.setMiniplayerShadowOpacity(1.0),
-        );
+        if (!ctx.settingsProvider.showMiniplayerShadow) {
+          await updateSetting(
+            () => ctx.settingsProvider.setShowMiniplayerShadow(true),
+          );
+        }
+        if (ctx.settingsProvider.miniplayerShadowStyle !=
+            MiniplayerShadowStyle.expressive) {
+          await updateSetting(
+            () => ctx.settingsProvider.setMiniplayerShadowStyle(
+              MiniplayerShadowStyle.expressive,
+            ),
+          );
+        }
+        if (ctx.settingsProvider.miniplayerShadowOpacity != 1.0) {
+          await updateSetting(
+            () => ctx.settingsProvider.setMiniplayerShadowOpacity(1.0),
+          );
+        }
         await tester.pumpWidget(
           wrapWithE2EProviders(const NavigationScreen(), ctx),
         );

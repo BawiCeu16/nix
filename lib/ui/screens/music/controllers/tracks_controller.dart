@@ -10,6 +10,11 @@ class TracksPageController extends ChangeNotifier {
   bool _isAscending = true;
   bool get isAscending => _isAscending;
 
+  List<Track>? _lastSource;
+  TrackSort? _lastSort;
+  bool? _lastAscending;
+  List<Track> _cachedSorted = const [];
+
   void setSort(TrackSort newSort) {
     if (_sort != newSort) {
       _sort = newSort;
@@ -23,6 +28,12 @@ class TracksPageController extends ChangeNotifier {
   }
 
   List<Track> getSortedTracks(List<Track> tracks) {
+    if (identical(tracks, _lastSource) &&
+        _sort == _lastSort &&
+        _isAscending == _lastAscending) {
+      return _cachedSorted;
+    }
+
     final list = List<Track>.from(tracks);
     switch (_sort) {
       case TrackSort.title:
@@ -42,10 +53,9 @@ class TracksPageController extends ChangeNotifier {
         break;
     }
 
-    if (!_isAscending) {
-      return list.reversed.toList();
-    }
-
-    return list;
+    _lastSource = tracks;
+    _lastSort = _sort;
+    _lastAscending = _isAscending;
+    return _cachedSorted = _isAscending ? list : list.reversed.toList();
   }
 }

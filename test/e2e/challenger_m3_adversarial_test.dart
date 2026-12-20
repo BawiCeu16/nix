@@ -67,7 +67,7 @@ void main() {
     ];
 
     for (final (label, size) in extremeViewports) {
-      testWidgets('AlbumTracksPage renders split view with zero overflow at $label', (tester) async {
+      testWidgets('AlbumTracksPage renders unified single-column layout with zero overflow at $label', (tester) async {
         tester.setViewport(size);
 
         await tester.pumpWidget(wrapWithE2EProviders(
@@ -80,23 +80,14 @@ void main() {
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
-        // Verify split layout: BackButton on left, Track list on right
-        expect(find.byType(BackButton), findsOneWidget);
+        // Verify unified single-column layout: SliverAppBar + header + track list
+        expect(find.byType(NestedScrollView), findsOneWidget);
+        expect(find.byType(SliverAppBar), findsOneWidget);
+        expect(find.byType(VerticalDivider), findsNothing);
         expect(find.byType(M3ETrackTile), findsWidgets);
 
-        // Verify left column width constraint (clamped between 260 and 320)
-        final expectedWidth = (size.width * 0.38).clamp(260.0, 320.0);
-        final leftBox = tester.renderObject<RenderBox>(
-          find.byType(SingleChildScrollView).first,
-        );
-        expect(leftBox.size.width, closeTo(expectedWidth, 1.0));
-
-        // Test scrolling both columns without throwing
+        // Test scrolling cleanly without throwing
         await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
-        await tester.pumpAndSettle();
-        tester.expectNoOverflow();
-
-        await tester.fling(find.byType(SingleChildScrollView).first, const Offset(0, -200), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
@@ -108,23 +99,25 @@ void main() {
           tester.expectNoOverflow();
         }
 
-        // Test Action buttons (Play & Shuffle)
+        // Test Action buttons (Play & Shuffle) — bounded pumps since playing CD revolves
         final playBtn = find.text('Play');
         if (playBtn.evaluate().isNotEmpty) {
           await tester.tap(playBtn.first);
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
           tester.expectNoOverflow();
         }
 
         final shuffleBtn = find.text('Shuffle');
         if (shuffleBtn.evaluate().isNotEmpty) {
           await tester.tap(shuffleBtn.first);
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
           tester.expectNoOverflow();
         }
       });
 
-      testWidgets('ArtistTracksPage renders split view with zero overflow at $label', (tester) async {
+      testWidgets('ArtistTracksPage renders unified single-column layout with zero overflow at $label', (tester) async {
         tester.setViewport(size);
 
         await tester.pumpWidget(wrapWithE2EProviders(
@@ -134,22 +127,13 @@ void main() {
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
-        expect(find.byType(BackButton), findsOneWidget);
+        expect(find.byType(NestedScrollView), findsOneWidget);
+        expect(find.byType(SliverAppBar), findsOneWidget);
+        expect(find.byType(VerticalDivider), findsNothing);
         expect(find.byType(M3ETrackTile), findsWidgets);
 
-        // Verify left column width constraint (clamped between 260 and 300)
-        final expectedWidth = (size.width * 0.38).clamp(260.0, 300.0);
-        final leftBox = tester.renderObject<RenderBox>(
-          find.byType(SingleChildScrollView).first,
-        );
-        expect(leftBox.size.width, closeTo(expectedWidth, 1.0));
-
-        // Scroll tracklist and left pane
+        // Scroll tracklist cleanly
         await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
-        await tester.pumpAndSettle();
-        tester.expectNoOverflow();
-
-        await tester.fling(find.byType(SingleChildScrollView).first, const Offset(0, -200), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
@@ -169,7 +153,7 @@ void main() {
         }
       });
 
-      testWidgets('PlaylistViewPage renders split view with zero overflow at $label', (tester) async {
+      testWidgets('PlaylistViewPage renders unified single-column layout with zero overflow at $label', (tester) async {
         tester.setViewport(size);
 
         await tester.pumpWidget(wrapWithE2EProviders(
@@ -182,22 +166,13 @@ void main() {
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
-        expect(find.byType(BackButton), findsOneWidget);
+        expect(find.byType(NestedScrollView), findsOneWidget);
+        expect(find.byType(SliverAppBar), findsOneWidget);
+        expect(find.byType(VerticalDivider), findsNothing);
         expect(find.byType(NixListView), findsOneWidget);
 
-        // Verify left column width constraint (clamped between 260 and 320)
-        final expectedWidth = (size.width * 0.38).clamp(260.0, 320.0);
-        final leftBox = tester.renderObject<RenderBox>(
-          find.byType(SingleChildScrollView).first,
-        );
-        expect(leftBox.size.width, closeTo(expectedWidth, 1.0));
-
-        // Scroll both columns
+        // Scroll cleanly
         await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
-        await tester.pumpAndSettle();
-        tester.expectNoOverflow();
-
-        await tester.fling(find.byType(SingleChildScrollView).first, const Offset(0, -200), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
 
@@ -236,19 +211,19 @@ void main() {
       expect(find.byType(NestedScrollView), findsOneWidget);
       expect(find.byType(SliverAppBar), findsOneWidget);
 
-      // 2. Exactly at 600px width (600x400): Landscape 2-column split view
+      // 2. Exactly at 600px width (600x400): Unified single-column NestedScrollView
       tester.setViewport(const Size(600, 400));
       await tester.pumpAndSettle();
       tester.expectNoOverflow();
 
-      expect(find.byType(NestedScrollView), findsNothing);
-      expect(find.byType(BackButton), findsOneWidget);
-      expect(find.byType(VerticalDivider), findsOneWidget);
+      expect(find.byType(NestedScrollView), findsOneWidget);
+      expect(find.byType(SliverAppBar), findsOneWidget);
+      expect(find.byType(VerticalDivider), findsNothing);
       expect(find.byType(NixSliverList), findsOneWidget);
     });
 
-    testWidgets('ArtistTracksPage switches layout precisely at 600px breakpoint', (tester) async {
-      // 1. 599x400: Portrait layout with NestedScrollView
+    testWidgets('ArtistTracksPage switches layout cleanly across 600px breakpoint', (tester) async {
+      // 1. 599x400: Unified single-column NestedScrollView
       tester.setViewport(const Size(599, 400));
       await tester.pumpWidget(wrapWithE2EProviders(
         const ArtistTracksPage(artistName: 'Artist 1'),
@@ -260,18 +235,19 @@ void main() {
       expect(find.byType(NestedScrollView), findsOneWidget);
       expect(find.byType(SliverAppBar), findsOneWidget);
 
-      // 2. 600x400: Landscape 2-column split view
+      // 2. 600x400: Remains unified single-column NestedScrollView without split divider
       tester.setViewport(const Size(600, 400));
       await tester.pumpAndSettle();
       tester.expectNoOverflow();
 
-      expect(find.byType(NestedScrollView), findsNothing);
-      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.byType(NestedScrollView), findsOneWidget);
+      expect(find.byType(SliverAppBar), findsOneWidget);
+      expect(find.byType(VerticalDivider), findsNothing);
       expect(find.byType(NixSliverList), findsOneWidget);
     });
 
-    testWidgets('PlaylistViewPage switches layout precisely at 600px breakpoint', (tester) async {
-      // 1. Below 600px (599x400): Portrait layout
+    testWidgets('PlaylistViewPage switches layout cleanly across 600px breakpoint', (tester) async {
+      // 1. Below 600px (599x400): Unified single-column layout
       tester.setViewport(const Size(599, 400));
       await tester.pumpWidget(wrapWithE2EProviders(
         PlaylistViewPage(
@@ -286,15 +262,14 @@ void main() {
       expect(find.byType(NestedScrollView), findsOneWidget);
       expect(find.byType(SliverAppBar), findsOneWidget);
 
-      // 2. Transitioning to 600px (600x400):
+      // 2. Transitioning to 600px (600x400): stays unified single-column
       tester.setViewport(const Size(600, 400));
       await tester.pumpAndSettle();
       tester.expectNoOverflow();
 
-      expect(find.byType(NestedScrollView), findsNothing);
-      expect(find.byType(SliverAppBar), findsNothing);
-      expect(find.byType(BackButton), findsOneWidget);
-      expect(find.byType(VerticalDivider), findsOneWidget);
+      expect(find.byType(NestedScrollView), findsOneWidget);
+      expect(find.byType(SliverAppBar), findsOneWidget);
+      expect(find.byType(VerticalDivider), findsNothing);
       expect(find.byType(NixListView), findsOneWidget);
     });
   });

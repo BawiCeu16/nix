@@ -92,18 +92,23 @@ class _NavigationScreenState extends State<NavigationScreen>
   }
 
   Widget _buildExpressiveMiniplayerShadow({double height = 120.0}) {
-    return Consumer2<SettingsProvider, CurrentMusicProvider>(
-      builder: (context, settings, music, _) {
-        final bool isVisible =
+    return Selector2<
+      SettingsProvider,
+      CurrentMusicProvider,
+      ({bool isVisible, double opacity})
+    >(
+      selector: (_, settings, music) => (
+        isVisible:
             settings.showMiniplayerShadow &&
-            settings.miniplayerShadowStyle ==
-                MiniplayerShadowStyle.expressive &&
-            music.currentTrack != null;
-
+            settings.miniplayerShadowStyle == MiniplayerShadowStyle.expressive &&
+            music.currentTrack != null,
+        opacity: settings.miniplayerShadowOpacity,
+      ),
+      builder: (context, state, _) {
         return ExpressiveMiniplayerShadow(
           sheetAnimation: _controller.animation,
-          isVisible: isVisible,
-          shadowOpacity: settings.miniplayerShadowOpacity,
+          isVisible: state.isVisible,
+          shadowOpacity: state.opacity,
           height: height,
         );
       },
@@ -112,6 +117,7 @@ class _NavigationScreenState extends State<NavigationScreen>
 
   @override
   Widget build(BuildContext context) {
+    _controller.syncRouteState(context);
     final Size screenSize = MediaQuery.sizeOf(context);
     final bool isLandscape = screenSize.width > screenSize.height;
 
@@ -139,7 +145,7 @@ class _NavigationScreenState extends State<NavigationScreen>
             resizeToAvoidBottomInset: false,
             body: CustomMultiChildLayout(
               delegate: _NavigationLayerDelegate(
-                animation: _controller.animation,
+                animation: isLandscape ? _controller.animation : null,
               ),
               children: [
                 if (isLandscape)
@@ -207,56 +213,59 @@ class _NavigationScreenState extends State<NavigationScreen>
                       height: double.infinity,
                       child: Stack(
                         children: [
-                          // Background Page Content (Scales down only when miniplayer opens)
-                          AnimatedBuilder(
-                            animation: _controller.animation,
-                            builder: (context, child) {
-                              final double progress =
-                                  _controller.animation.value.clamp(0.0, 1.0);
-                              final Widget sizedContent = SizedBox(
-                                height:
-                                    screenSize.height -
-                                    (1 - progress) * effectiveNavBarHeight,
-                                child: child,
-                              );
-                              if (progress <= 0.001) {
-                                return sizedContent;
-                              }
-                              return Transform.scale(
-                                scale: (1 - progress) / 10 + 0.9,
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    (progress * 150.0).clamp(0.0, 42.0),
+                          // Background Page Content (fixed layout height to avoid 60/120fps tab relayouts during sheet transitions)
+                          Align(
+                            alignment: Alignment.topCenter,
+                            child: SizedBox(
+                              height: math.max(
+                                0.0,
+                                screenSize.height - effectiveNavBarHeight,
+                              ),
+                              child: AnimatedBuilder(
+                                animation: _controller.animation,
+                                builder: (context, child) {
+                                  final double progress =
+                                      _controller.animation.value.clamp(0.0, 1.0);
+                                  if (progress <= 0.001) {
+                                    return child!;
+                                  }
+                                  return Transform.scale(
+                                    scale: (1 - progress) / 10 + 0.9,
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                        (progress * 150.0).clamp(0.0, 42.0),
+                                      ),
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: RepaintBoundary(
+                                  child: IndexedStack(
+                                    index: _controller.selectedIndex,
+                                    children: [
+                                      _controller.buildTabNavigator(
+                                        context: context,
+                                        index: 0,
+                                        page: const HomePage(),
+                                      ),
+                                      _controller.buildTabNavigator(
+                                        context: context,
+                                        index: 1,
+                                        page: const SearchPage(),
+                                      ),
+                                      _controller.buildTabNavigator(
+                                        context: context,
+                                        index: 2,
+                                        page: const LibraryPage(),
+                                      ),
+                                      _controller.buildTabNavigator(
+                                        context: context,
+                                        index: 3,
+                                        page: const SettingsPage(),
+                                      ),
+                                    ],
                                   ),
-                                  child: sizedContent,
                                 ),
-                              );
-                            },
-                            child: RepaintBoundary(
-                              child: IndexedStack(
-                                index: _controller.selectedIndex,
-                                children: [
-                                  _controller.buildTabNavigator(
-                                    context: context,
-                                    index: 0,
-                                    page: const HomePage(),
-                                  ),
-                                  _controller.buildTabNavigator(
-                                    context: context,
-                                    index: 1,
-                                    page: const SearchPage(),
-                                  ),
-                                  _controller.buildTabNavigator(
-                                    context: context,
-                                    index: 2,
-                                    page: const LibraryPage(),
-                                  ),
-                                  _controller.buildTabNavigator(
-                                    context: context,
-                                    index: 3,
-                                    page: const SettingsPage(),
-                                  ),
-                                ],
                               ),
                             ),
                           ),
@@ -283,7 +292,7 @@ class _NavigationScreenState extends State<NavigationScreen>
                                   children: [
                                     _buildExpressiveMiniplayerShadow(),
                                     MediaQuery(
-                                      data: MediaQueryData(
+                                      data: MediaQuery.of(context).copyWith(
                                         padding: EdgeInsets.only(
                                           bottom: bottom ?? 0,
                                         ),
@@ -345,18 +354,32 @@ class _NavigationScreenState extends State<NavigationScreen>
 
                       return IgnorePointer(
                         ignoring: false,
-                        child: Stack(
-                          children: [
-                            Container(
-                              color: (isLandscape ? Colors.black : surfaceColor)
-                                  .withValues(alpha: dimValue),
-                            ),
-                            Opacity(
-                              opacity: opacityValue,
-                              child: Container(color: surfaceColor),
-                            ),
-                          ],
-                        ),
+                        child: isLandscape && opacityValue < 1.0
+                            ? Stack(
+                                children: [
+                                  ColoredBox(
+                                    color: Colors.black.withValues(
+                                      alpha: dimValue,
+                                    ),
+                                    child: const SizedBox.expand(),
+                                  ),
+                                  if (opacityValue > 0.001)
+                                    ColoredBox(
+                                      color: surfaceColor.withValues(
+                                        alpha: opacityValue,
+                                      ),
+                                      child: const SizedBox.expand(),
+                                    ),
+                                ],
+                              )
+                            : ColoredBox(
+                                color: surfaceColor.withValues(
+                                  alpha: isLandscape
+                                      ? 1.0
+                                      : math.max(dimValue, opacityValue),
+                                ),
+                                child: const SizedBox.expand(),
+                              ),
                       );
                     },
                   ),
@@ -398,7 +421,7 @@ enum _NavigationLayerSlot { rail, content, overlay, player }
 /// width while Expanded NowPlaying and QueueView fill the entire screen above
 /// navigation with zero left-side gap.
 class _NavigationLayerDelegate extends MultiChildLayoutDelegate {
-  final Animation<double> animation;
+  final Animation<double>? animation;
 
   _NavigationLayerDelegate({required this.animation})
       : super(relayout: animation);
@@ -435,7 +458,7 @@ class _NavigationLayerDelegate extends MultiChildLayoutDelegate {
     }
 
     if (hasChild(_NavigationLayerSlot.player)) {
-      final double t = animation.value.clamp(0.0, 1.0);
+      final double t = (animation?.value ?? 0.0).clamp(0.0, 1.0);
       final double playerLeft = railWidth * (1.0 - t);
       final double playerWidth = math.max(0.0, size.width - playerLeft);
       layoutChild(

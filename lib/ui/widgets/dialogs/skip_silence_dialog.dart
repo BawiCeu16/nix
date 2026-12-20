@@ -19,7 +19,9 @@ class SkipSilenceDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
+    final skipSilence = context.select<SettingsProvider, bool>(
+      (s) => s.skipSilence,
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -31,8 +33,9 @@ class SkipSilenceDialog extends StatelessWidget {
               context,
               title: "Trim Silent Gaps",
               icon: FlutterRemix.scissors_line,
-              value: settings.skipSilence,
-              onChanged: (v) => settings.setSkipSilence(v),
+              value: skipSilence,
+              onChanged: (v) =>
+                  context.read<SettingsProvider>().setSkipSilence(v),
             ),
           ],
         ),

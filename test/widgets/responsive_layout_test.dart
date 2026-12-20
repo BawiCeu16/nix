@@ -15,15 +15,20 @@ import 'package:nix/ui/screens/main/library_page.dart';
 import 'package:nix/ui/screens/main/search_page.dart';
 import 'package:nix/ui/screens/music/albums_page.dart';
 import 'package:nix/ui/screens/music/artists_page.dart';
+import 'package:nix/ui/screens/music/playlist_view_page.dart';
+import 'package:nix/ui/screens/music/tracks_page.dart';
 import 'package:nix/ui/screens/navigation_screen.dart';
 import 'package:nix/ui/screens/settings/about_page.dart';
 import 'package:nix/ui/screens/settings/settings_page.dart';
 import 'package:nix/ui/screens/stats_page.dart';
+import 'package:nix/ui/widgets/common/cd_widget.dart';
 import 'package:nix/ui/widgets/common/nix_artwork.dart';
+import 'package:nix/ui/widgets/common/nix_bottom_spacer.dart';
 import 'package:nix/ui/widgets/common/nix_page_header.dart';
 import 'package:nix/ui/widgets/common/nix_section_header.dart';
 import 'package:nix/ui/widgets/tiles/m3e_track_tile.dart';
-import 'package:nix_design/nix_design.dart' show NixListItem, NixWaveSlider;
+import 'package:nix_design/nix_design.dart'
+    show NixListItem, NixListTransitionStyle, NixListView, NixWaveSlider;
 
 import '../e2e/e2e_test_harness.dart';
 
@@ -1002,6 +1007,210 @@ void main() {
           equals(fabBefore),
         );
         tester.expectNoOverflow();
+      },
+    );
+
+    testWidgets(
+      'AlbumTracksPage and ArtistTracksPage apply top/side SafeArea and keep landscape CD compact',
+      (tester) async {
+        const safePadding = FakeViewPadding(top: 28, right: 48, bottom: 24);
+        tester.setViewport(
+          E2EResolutions.phoneLandscapeLarge,
+          padding: safePadding,
+        );
+        tester.view.padding = safePadding;
+        addTearDown(tester.view.resetPadding);
+
+        await tester.pumpWidget(
+          wrapWithE2EProviders(
+            const AlbumTracksPage(albumTitle: 'Album 1', albumArtist: 'Artist 1'),
+            ctx,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NestedScrollView), findsOneWidget);
+        expect(find.byType(SliverAppBar), findsOneWidget);
+        expect(find.byType(VerticalDivider), findsNothing);
+
+        final albumTitleRect = tester.getRect(
+          find.descendant(
+            of: find.byType(SliverAppBar),
+            matching: find.text('Album 1'),
+          ),
+        );
+        expect(albumTitleRect.top, greaterThanOrEqualTo(28.0));
+
+        final cdWidget = tester.widget<NixCustomizableCDWidget>(
+          find.byType(NixCustomizableCDWidget),
+        );
+        expect(cdWidget.size, lessThanOrEqualTo(148.0));
+
+        final albumTrackListRect = tester.getRect(find.byType(CustomScrollView));
+        expect(albumTrackListRect.left, greaterThanOrEqualTo(0.0));
+        expect(albumTrackListRect.right, lessThanOrEqualTo(915.0 - 48.0));
+        tester.expectNoOverflow();
+
+        await tester.pumpWidget(
+          wrapWithE2EProviders(
+            const ArtistTracksPage(artistName: 'Artist 1'),
+            ctx,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NestedScrollView), findsOneWidget);
+        expect(find.byType(SliverAppBar), findsOneWidget);
+        expect(find.byType(VerticalDivider), findsNothing);
+
+        final artistTrackListRect = tester.getRect(
+          find.byType(CustomScrollView),
+        );
+        expect(artistTrackListRect.right, lessThanOrEqualTo(915.0 - 48.0));
+        tester.expectNoOverflow();
+
+        // Empty system playlist has AppBar + SafeArea
+        await tester.pumpWidget(
+          wrapWithE2EProviders(
+            const PlaylistViewPage(
+              playlistName: 'Top Played',
+              playlistId: 'top_played',
+            ),
+            ctx,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AppBar), findsOneWidget);
+        expect(find.byType(SafeArea), findsWidgets);
+        tester.expectNoOverflow();
+
+        // Populated playlist uses unified NestedScrollView + SafeArea without split divider
+        final firstPlaylist = ctx.musicProvider.playlists.first;
+        await tester.pumpWidget(
+          wrapWithE2EProviders(
+            PlaylistViewPage(
+              playlistName: firstPlaylist.name,
+              playlistId: firstPlaylist.id,
+            ),
+            ctx,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NestedScrollView), findsOneWidget);
+        expect(find.byType(VerticalDivider), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(NestedScrollView),
+            matching: find.byType(SafeArea),
+          ),
+          findsWidgets,
+        );
+        tester.expectNoOverflow();
+      },
+    );
+
+    testWidgets(
+      'Static lists disable appear animations while dynamic music lists keep animations enabled',
+      (tester) async {
+        tester.setViewport(E2EResolutions.phoneLandscapeStandard);
+
+        // Static SettingsPage -> zero list appear animation (transitionStyle.none)
+        await tester.pumpWidget(
+          wrapWithE2EProviders(const SettingsPage(), ctx),
+        );
+        await tester.pumpAndSettle();
+        final settingsLists = tester
+            .widgetList<NixListView>(find.byType(NixListView))
+            .toList();
+        expect(settingsLists, isNotEmpty);
+        for (final list in settingsLists) {
+          expect(list.enableAppearAnimation, isFalse);
+          expect(list.enableItemTransitions, isFalse);
+          expect(list.transitionStyle, NixListTransitionStyle.none);
+        }
+
+        // Static LibraryPage menu -> zero list appear animation
+        await tester.pumpWidget(
+          wrapWithE2EProviders(const LibraryPage(), ctx),
+        );
+        await tester.pumpAndSettle();
+        for (final list in tester.widgetList<NixListView>(
+          find.byType(NixListView),
+        )) {
+          expect(list.enableAppearAnimation, isFalse);
+          expect(list.enableItemTransitions, isFalse);
+          expect(list.transitionStyle, NixListTransitionStyle.none);
+        }
+
+        // Dynamic TracksPage -> animations stay enabled
+        await tester.pumpWidget(
+          wrapWithE2EProviders(
+            TracksPage(
+              title: 'All Songs',
+              tracksSource: () => ctx.musicProvider.tracks,
+            ),
+            ctx,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final dynamicTrackList = tester.widget<NixListView>(
+          find.byType(NixListView),
+        );
+        expect(dynamicTrackList.enableAppearAnimation, isTrue);
+        expect(dynamicTrackList.enableItemTransitions, isTrue);
+        expect(dynamicTrackList.transitionStyle, NixListTransitionStyle.nix);
+      },
+    );
+
+    testWidgets(
+      'Landscape NixBottomSpacer and calculateHeight clear bottom safe area with and without MiniPlayer',
+      (tester) async {
+        const bottomSafe = FakeViewPadding(bottom: 24);
+        tester.setViewport(
+          E2EResolutions.phoneLandscapeStandard,
+          padding: bottomSafe,
+        );
+        tester.view.padding = bottomSafe;
+        addTearDown(tester.view.resetPadding);
+        ctx.currentMusicProvider.setTrackForTest(null);
+        late BuildContext capturedContext;
+
+        await tester.pumpWidget(
+          wrapWithE2EProviders(
+            Scaffold(
+              body: Builder(
+                builder: (context) {
+                  capturedContext = context;
+                  return const CustomScrollView(
+                    slivers: [NixBottomSpacer.sliver()],
+                  );
+                },
+              ),
+            ),
+            ctx,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final spacerFinder = find.descendant(
+          of: find.byType(NixBottomSpacer),
+          matching: find.byType(SizedBox),
+        );
+        expect(tester.getSize(spacerFinder).height, closeTo(40.0, 0.1));
+        expect(
+          NixBottomSpacer.calculateHeight(capturedContext),
+          closeTo(40.0, 0.1),
+        );
+
+        ctx.currentMusicProvider.setTrackForTest(ctx.musicProvider.tracks.first);
+        await tester.pumpAndSettle();
+
+        expect(tester.getSize(spacerFinder).height, closeTo(134.0, 0.1));
+        expect(
+          NixBottomSpacer.calculateHeight(capturedContext),
+          closeTo(134.0, 0.1),
+        );
       },
     );
   });

@@ -55,9 +55,9 @@ class NowPlayingPhysics {
   }) {
     final double controlsToSliderGap = (maxOffset * 0.010).clamp(8.0, 11.0);
     final double sliderToArtGap = (maxOffset * 0.010).clamp(7.0, 10.0);
-    final double safeBottomClearance = math.max(0.0, bottomInset) * 0.45;
+    final double safeBottomClearance = math.max(0.0, bottomInset) * 0.75;
     final double controlsBottom =
-        safeBottomClearance + (maxOffset * 0.020).clamp(14.0, 22.0);
+        safeBottomClearance + (maxOffset * 0.032).clamp(24.0, 36.0);
     final double sliderBottom =
         controlsBottom + controlsHeight + controlsToSliderGap;
     final double artBottom =
@@ -226,9 +226,19 @@ class NowPlayingController with ChangeNotifier {
 
   late AnimationController _sheetAnimation;
   CurrentMusicProvider? _currentMusic;
+  SettingsProvider? _settingsProvider;
+  WillPopProvider? _willPopProvider;
+  bool Function()? _registeredPopper;
   StreamSubscription<bool>? _playingStreamSub;
   StreamSubscription<Track>? _trackPlayedSub;
   bool _isSnapping = false;
+  bool _isDisposed = false;
+
+  SettingsProvider _readSettings(BuildContext context) =>
+      _settingsProvider ??= context.read<SettingsProvider>();
+
+  CurrentMusicProvider _readMusic(BuildContext context) =>
+      _currentMusic ??= context.read<CurrentMusicProvider>();
 
   /// Returns whether [globalPosition] is inside the collapsed Miniplayer container bounds.
   /// If the player is already expanded beyond miniplayer threshold, returns true.
@@ -279,6 +289,8 @@ class NowPlayingController with ChangeNotifier {
     required BuildContext context,
   }) {
     _sheetAnimation = sheetAnimation;
+    _settingsProvider = context.read<SettingsProvider>();
+    _currentMusic = context.read<CurrentMusicProvider>();
 
     sAnim = AnimationController(
       vsync: vsync,
@@ -334,30 +346,55 @@ class NowPlayingController with ChangeNotifier {
 
     // Register back-button handler once mounted
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!context.mounted) return;
-      context.read<WillPopProvider>().registerPopper(() {
-        debugPrint(
-          "NowPlaying Popper: Invoked. offset: $offset, maxOffset: $maxOffset",
+      if (_isDisposed || !context.mounted) return;
+      _willPopProvider = context.read<WillPopProvider>();
+      _registeredPopper = () {
+        if (_isDisposed || !context.mounted) return true;
+        final double normalizedOffset =
+            (_dimensionsInitialized && maxOffset > 0)
+            ? (offset / maxOffset)
+            : _sheetAnimation.value;
+        final double progress = math.max(
+          _sheetAnimation.value,
+          normalizedOffset,
         );
-        if (offset > maxOffset) {
-          snapToExpanded(context, haptic: false);
+        final bool isTargetingMini =
+            _dimensionsInitialized &&
+            maxOffset > 0 &&
+            !isFingerDown &&
+            offset <= maxOffset * 0.02;
+
+        debugPrint(
+          "NowPlaying Popper: Invoked. progress: $progress, offset: $offset, maxOffset: $maxOffset, lyrics: ${lyricsAnim.value}",
+        );
+        if (progress > 1.05) {
+          if (!_dimensionsInitialized ||
+              maxOffset <= 0 ||
+              offset > maxOffset * 1.02) {
+            snapToExpanded(context, haptic: false);
+          }
           return false;
         }
-        if (lyricsAnim.value > 0.5) {
+        if (!isTargetingMini && progress > 0.5 && lyricsAnim.value > 0.5) {
           toggleLyrics();
           return false;
         }
-        if (offset > maxOffset / 2) {
-          snapToMini(context, haptic: true);
+        if (progress > 0.02) {
+          if (!_dimensionsInitialized ||
+              maxOffset <= 0 ||
+              offset > maxOffset * 0.02) {
+            snapToMini(context, haptic: true);
+          }
           return false;
         }
         return true;
-      });
+      };
+      _willPopProvider!.registerPopper(_registeredPopper);
     });
 
     // Listen to player state & track changes
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!context.mounted) return;
+      if (_isDisposed || !context.mounted) return;
       final currentMusic = context.read<CurrentMusicProvider>();
       _currentMusic = currentMusic;
       _playingStreamSub = currentMusic.isPlayingStream.listen((playing) {
@@ -636,7 +673,7 @@ class NowPlayingController with ChangeNotifier {
     Curve? curve,
     double initialVelocity = 0.0,
   }) {
-    final settings = context.read<SettingsProvider>();
+    final settings = _readSettings(context);
     final Motion motion = curve != null
         ? CurvedMotion(NixDurations.medium, curve)
         : NixSprings.sheetSnap;
@@ -725,8 +762,8 @@ class NowPlayingController with ChangeNotifier {
 
   void snapToNext(BuildContext context, {double initialVelocity = 0.0}) {
     if (_isSnapping) return;
-    final currentMusic = context.read<CurrentMusicProvider>();
-    final settings = context.read<SettingsProvider>();
+    final currentMusic = _readMusic(context);
+    final settings = _readSettings(context);
 
     if (!currentMusic.hasNextTrack) return;
 
@@ -800,7 +837,7 @@ class NowPlayingController with ChangeNotifier {
 
     velocity.addPosition(event.timeStamp, event.position);
 
-    final settings = context.read<SettingsProvider>();
+    final settings = _readSettings(context);
     final dy = event.delta.dy.abs();
     final dx = event.delta.dx.abs();
 
@@ -902,7 +939,7 @@ class NowPlayingController with ChangeNotifier {
     if (activeGesture == ActiveGesture.none) {
       activeGesture = ActiveGesture.vertical;
     }
-    final settings = context.read<SettingsProvider>();
+    final settings = _readSettings(context);
     final deltaY = details.primaryDelta ?? 0;
     final isUp = deltaY < 0;
     final isDown = deltaY > 0;
@@ -935,7 +972,7 @@ class NowPlayingController with ChangeNotifier {
   void onHorizontalDragStart(DragStartDetails details, BuildContext context) {
     if (offset > maxOffset) return;
     if (activeGesture == ActiveGesture.vertical) return;
-    if (!context.read<SettingsProvider>().swipeToChangeTrack) return;
+    if (!_readSettings(context).swipeToChangeTrack) return;
     if (offset <= maxOffset * 0.4 &&
         !isInsideMiniplayer(details.globalPosition)) {
       return;
@@ -948,14 +985,14 @@ class NowPlayingController with ChangeNotifier {
 
   void onHorizontalDragUpdate(DragUpdateDetails details, BuildContext context) {
     if (offset > maxOffset) return;
-    final settings = context.read<SettingsProvider>();
+    final settings = _readSettings(context);
     if (!settings.swipeToChangeTrack) return;
     if (activeGesture == ActiveGesture.vertical) return;
     if (details.globalPosition.dy > screenSize.height - deadSpace) {
       return;
     }
 
-    final currentMusic = context.read<CurrentMusicProvider>();
+    final currentMusic = _readMusic(context);
     final canNext = currentMusic.hasNextTrack;
     final canPrev = currentMusic.hasPreviousTrack;
 
@@ -972,13 +1009,13 @@ class NowPlayingController with ChangeNotifier {
   void onHorizontalDragEnd(DragEndDetails details, BuildContext context) {
     if (offset > maxOffset) return;
     activeGesture = ActiveGesture.none;
-    final settings = context.read<SettingsProvider>();
+    final settings = _readSettings(context);
     if (!settings.swipeToChangeTrack) {
       snapToCurrent();
       return;
     }
 
-    final currentMusic = context.read<CurrentMusicProvider>();
+    final currentMusic = _readMusic(context);
     final canNext = currentMusic.hasNextTrack;
     final canPrev = currentMusic.hasPreviousTrack;
 
@@ -1016,6 +1053,12 @@ class NowPlayingController with ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    if (_registeredPopper != null) {
+      _willPopProvider?.unregisterPopper(_registeredPopper!);
+      _registeredPopper = null;
+    }
+    _willPopProvider = null;
     _playingStreamSub?.cancel();
     _trackPlayedSub?.cancel();
     if (_currentMusic != null) {

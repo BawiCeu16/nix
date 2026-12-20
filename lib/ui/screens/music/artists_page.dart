@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
+import 'package:nix/models/music/artist.dart';
 import 'package:nix/models/music/track.dart';
 import 'package:nix_design/nix_design.dart';
 import 'package:provider/provider.dart';
@@ -56,8 +57,9 @@ class _ArtistsPageState extends State<ArtistsPage> {
                 SliverAppBar(
                   title: const Text('Artists'),
                   centerTitle: true,
-                  backgroundColor:
-                      Theme.of(context).colorScheme.surfaceContainer,
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainer,
                   scrolledUnderElevation: 0,
                   // 1. Allow the app bar to hide completely off-screen
                   pinned: false,
@@ -92,162 +94,168 @@ class _ArtistsPageState extends State<ArtistsPage> {
               minPadding: 16.0,
               top: 8.0,
               bottom: 8.0,
-              builder: (context, gridPadding) => Consumer<MusicProvider>(
-            builder: (context, music, child) {
-              final sortedArtists = _controller.getSortedArtists(music.artists);
-              final crossAxisCount = context
-                  .watch<SettingsProvider>()
-                  .artistGridCrossAxisCount;
-              final screenSize = MediaQuery.sizeOf(context);
-              final bool useAdaptiveGrid =
-                  screenSize.width > screenSize.height ||
-                  screenSize.width >= 600.0;
+              builder: (context, gridPadding) {
+                final artists = context.select<MusicProvider, List<Artist>>(
+                  (p) => p.artists,
+                );
+                final crossAxisCount = context.select<SettingsProvider, int>(
+                  (s) => s.artistGridCrossAxisCount,
+                );
+                final sortedArtists = _controller.getSortedArtists(artists);
+                final screenSize = MediaQuery.sizeOf(context);
+                final bool useAdaptiveGrid =
+                    screenSize.width > screenSize.height ||
+                    screenSize.width >= 600.0;
 
-              final int effectiveColumns = useAdaptiveGrid
-                  ? (screenSize.width / 160).round().clamp(3, 8)
-                  : crossAxisCount;
-              final isDense = effectiveColumns > 2;
-              final isVeryDense = effectiveColumns > 3;
-              final double gridSpacing = isVeryDense
-                  ? 8.0
-                  : (isDense ? 12.0 : 16.0);
+                final int effectiveColumns = useAdaptiveGrid
+                    ? (screenSize.width / 160).round().clamp(3, 8)
+                    : crossAxisCount;
+                final isDense = effectiveColumns > 2;
+                final isVeryDense = effectiveColumns > 3;
+                final double gridSpacing = isVeryDense
+                    ? 8.0
+                    : (isDense ? 12.0 : 16.0);
+                final double artworkCacheExtent = isVeryDense
+                    ? 120.0
+                    : (isDense ? 160.0 : 200.0);
 
-              final gridDelegate = useAdaptiveGrid
-                  ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 160.0,
-                      mainAxisSpacing: 12.0,
-                      crossAxisSpacing: 12.0,
-                      childAspectRatio: 0.85,
-                    )
-                  : SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      mainAxisSpacing: gridSpacing,
-                      crossAxisSpacing: gridSpacing,
-                      childAspectRatio: 0.8,
-                    );
+                final gridDelegate = useAdaptiveGrid
+                    ? const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 160.0,
+                        mainAxisSpacing: 12.0,
+                        crossAxisSpacing: 12.0,
+                        childAspectRatio: 0.85,
+                      )
+                    : SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
+                        mainAxisSpacing: gridSpacing,
+                        crossAxisSpacing: gridSpacing,
+                        childAspectRatio: 0.8,
+                      );
 
-              return NixRefreshableList(
-                isEmpty: sortedArtists.isEmpty,
-                onRefresh: () async => await music.scanDevice(),
-                emptyState: const NixEmptyState(
-                  icon: FlutterRemix.user_4_line,
-                  title: "No artists found",
-                ),
-                child: NixScrollbar(
-                  child: CustomScrollView(
-                    scrollCacheExtent: const .pixels(600.0),
-                    physics: const AlwaysScrollableScrollPhysics(
-                      parent: BouncingScrollPhysics(),
-                    ),
-                    slivers: [
-                      SliverPadding(
-                        padding: gridPadding,
-                        sliver: SliverGrid(
-                          gridDelegate: gridDelegate,
-                          delegate: SliverChildBuilderDelegate((
-                            context,
-                            index,
-                          ) {
-                            final double titleSize = isVeryDense
-                                ? 12
-                                : (isDense ? 14 : 16);
-                            final double iconSize = isVeryDense
-                                ? 24
-                                : (isDense ? 36 : 48);
-                            final double spacerHeight = isDense ? 8 : 12;
-                            final double cardPadding = isVeryDense
-                                ? 4.0
-                                : (isDense ? 8.0 : 12.0);
+                final music = context.read<MusicProvider>();
 
-                            final artist = sortedArtists[index];
-                            final tracks = music.tracks
-                                .where((t) => t.artist == artist.name)
-                                .toList();
-                            final firstTrackId = tracks.isNotEmpty
-                                ? tracks.first.id
-                                : null;
+                return NixRefreshableList(
+                  isEmpty: sortedArtists.isEmpty,
+                  onRefresh: () async => await music.scanDevice(),
+                  emptyState: const NixEmptyState(
+                    icon: FlutterRemix.user_4_line,
+                    title: "No artists found",
+                  ),
+                  child: NixScrollbar(
+                    child: CustomScrollView(
+                      scrollCacheExtent: const .pixels(600.0),
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      slivers: [
+                        SliverPadding(
+                          padding: gridPadding,
+                          sliver: SliverGrid(
+                            gridDelegate: gridDelegate,
+                            delegate: SliverChildBuilderDelegate((
+                              context,
+                              index,
+                            ) {
+                              final double titleSize = isVeryDense
+                                  ? 12
+                                  : (isDense ? 14 : 16);
+                              final double iconSize = isVeryDense
+                                  ? 24
+                                  : (isDense ? 36 : 48);
+                              final double spacerHeight = isDense ? 8 : 12;
+                              final double cardPadding = isVeryDense
+                                  ? 4.0
+                                  : (isDense ? 8.0 : 12.0);
 
-                            return Card(
-                              elevation: 0,
-                              margin: EdgeInsets.zero,
-                              clipBehavior: Clip.antiAlias,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: InkWell(
-                                onTap: () => _controller.openArtistDetails(
-                                  context,
-                                  artist.name,
+                              final artist = sortedArtists[index];
+                              final firstTrackId = music
+                                  .getFirstTrackIdForArtist(artist.name);
+
+                              return Card(
+                                elevation: 0,
+                                margin: EdgeInsets.zero,
+                                clipBehavior: Clip.antiAlias,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
-                                child: Padding(
-                                  padding: EdgeInsets.all(cardPadding),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Expanded(
-                                        child: AspectRatio(
-                                          aspectRatio: 1,
-                                          child: Hero(
-                                            tag:
-                                                'artist_artwork_${artist.name}',
-                                            child: firstTrackId != null
-                                                ? NixArtwork(
-                                                    id: firstTrackId,
-                                                    type: ArtworkType.AUDIO,
-                                                    width: double.infinity,
-                                                    height: double.infinity,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          1000,
-                                                        ),
-                                                  )
-                                                : Container(
-                                                    decoration: BoxDecoration(
-                                                      color: Theme.of(context)
-                                                          .colorScheme
-                                                          .primaryContainer,
-                                                      shape: BoxShape.circle,
+                                child: InkWell(
+                                  onTap: () => _controller.openArtistDetails(
+                                    context,
+                                    artist.name,
+                                  ),
+                                  child: Padding(
+                                    padding: EdgeInsets.all(cardPadding),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Expanded(
+                                          child: AspectRatio(
+                                            aspectRatio: 1,
+                                            child: Hero(
+                                              tag:
+                                                  'artist_artwork_${artist.name}',
+                                              child: firstTrackId != null
+                                                  ? NixArtwork(
+                                                      id: firstTrackId,
+                                                      type: ArtworkType.AUDIO,
+                                                      width: double.infinity,
+                                                      height: double.infinity,
+                                                      cacheExtent:
+                                                          artworkCacheExtent,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            1000,
+                                                          ),
+                                                    )
+                                                  : Container(
+                                                      decoration: BoxDecoration(
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .primaryContainer,
+                                                        shape: BoxShape.circle,
+                                                      ),
+                                                      child: Icon(
+                                                        FlutterRemix
+                                                            .user_4_line,
+                                                        size: iconSize,
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onPrimaryContainer,
+                                                      ),
                                                     ),
-                                                    child: Icon(
-                                                      FlutterRemix.user_4_line,
-                                                      size: iconSize,
-                                                      color: Theme.of(context)
-                                                          .colorScheme
-                                                          .onPrimaryContainer,
-                                                    ),
-                                                  ),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      SizedBox(height: spacerHeight),
-                                      Text(
-                                        artist.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: titleSize,
+                                        SizedBox(height: spacerHeight),
+                                        Text(
+                                          artist.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: titleSize,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            );
-                          }, childCount: sortedArtists.length),
+                              );
+                            }, childCount: sortedArtists.length),
+                          ),
                         ),
-                      ),
-                      const SliverToBoxAdapter(child: NixBottomSpacer()),
-                    ],
+                        const NixBottomSpacer.sliver(),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
-        ),
-      );
+        );
       },
     );
   }
@@ -282,248 +290,128 @@ class _ArtistTracksPageState extends State<ArtistTracksPage> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
+        final tracks = context.select<MusicProvider, List<Track>>(
+          (p) => p.getTracksByArtist(widget.artistName),
+        );
+        final firstTrackId = tracks.isNotEmpty ? tracks.first.id : null;
+
         return Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-          body: Consumer<MusicProvider>(
-            builder: (context, music, child) {
-              final tracks = music.tracks
-                  .where((t) => t.artist == widget.artistName)
-                  .toList();
-              final firstTrackId = tracks.isNotEmpty ? tracks.first.id : null;
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final Size mediaSize = MediaQuery.sizeOf(context);
+              final EdgeInsets safePad = MediaQuery.paddingOf(context);
+              final bool isLandscape = mediaSize.width > mediaSize.height;
+              final double safeHeight = math.max(
+                0.0,
+                constraints.maxHeight - safePad.top,
+              );
+              final double avatarSize = !isLandscape
+                  ? 300.0
+                  : (safeHeight < 550.0
+                        ? (safeHeight * 0.34).clamp(110.0, 150.0)
+                        : (safeHeight * 0.36).clamp(180.0, 256.0));
+              final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
-              return LayoutBuilder(
-                builder: (context, constraints) {
-                  final bool isWide = constraints.maxWidth >= 600;
-
-                  if (!isWide) {
-                    return NestedScrollView(
-                      floatHeaderSlivers: true,
-                      headerSliverBuilder: (context, innerBoxIsScrolled) {
-                        return [
-                          SliverAppBar(
-                            title: Text(widget.artistName),
-                            backgroundColor:
-                                Theme.of(context).colorScheme.surfaceContainer,
-                            scrolledUnderElevation: 0,
-                            centerTitle: true,
-                            pinned: false,
-                            floating: true,
-                            snap: true,
-                            forceElevated: innerBoxIsScrolled,
-                          ),
-                        ];
-                      },
-                      body: NixScrollbar(
-                        child: CustomScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: NixPageHeader(
-                                title: widget.artistName,
-                                subtitle: '${tracks.length} Tracks',
-                                customArtwork: Hero(
-                                  tag: 'artist_artwork_${widget.artistName}',
-                                  child: firstTrackId != null
-                                      ? NixArtwork(
-                                          id: firstTrackId,
-                                          type: ArtworkType.AUDIO,
-                                          width: 300,
-                                          height: 300,
-                                          borderRadius:
-                                              BorderRadius.circular(1000),
-                                        )
-                                      : Container(
-                                          width: 300,
-                                          height: 300,
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.surface,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Icon(
-                                            FlutterRemix.user_4_line,
-                                            size: 100,
-                                          ),
-                                        ),
-                                ),
-                                actionRow: NixActionRow(
-                                  playLabel: 'Play',
-                                  onShuffle: () => _controller.shuffleArtist(
-                                    context,
-                                    tracks,
-                                    widget.artistName,
-                                  ),
-                                  onPlay: () {
-                                    if (tracks.isNotEmpty) {
-                                      _controller.playArtistTrack(
-                                        context,
-                                        tracks.first,
-                                        tracks,
-                                        widget.artistName,
-                                      );
-                                    }
-                                  },
-                                ),
-                              ),
-                            ),
-                            SliverPadding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              sliver: _buildArtistTracksList(tracks),
-                            ),
-                            const NixBottomSpacer.sliver(),
-                          ],
+              return NestedScrollView(
+                floatHeaderSlivers: true,
+                headerSliverBuilder: (context, innerBoxIsScrolled) {
+                  return [
+                    SliverAppBar(
+                      title: Text(widget.artistName),
+                      backgroundColor: colorScheme.surfaceContainer,
+                      scrolledUnderElevation: 0,
+                      centerTitle: true,
+                      pinned: false,
+                      floating: true,
+                      snap: true,
+                      forceElevated: innerBoxIsScrolled,
+                    ),
+                  ];
+                },
+                body: PaddingController.centeredResponsiveBody(
+                  maxContentWidth: 880.0,
+                  minPadding: 12.0,
+                  builder: (context, padding) {
+                    if (tracks.isEmpty) {
+                      return const SafeArea(
+                        top: false,
+                        bottom: false,
+                        child: NixEmptyState(
+                          icon: FlutterRemix.user_4_line,
+                          title: 'No tracks found',
                         ),
-                      ),
-                    );
-                  }
-
-                  // 2-column landscape split view (>= 600px)
-                  final theme = Theme.of(context);
-                  final colorScheme = theme.colorScheme;
-
-                  final double leftPaneWidth =
-                      (constraints.maxWidth * 0.38).clamp(260.0, 300.0);
-                  final double maxAvatarSize = math.max(
-                    110.0,
-                    leftPaneWidth - 44.0,
-                  );
-                  // Keep compact landscape phones (<550px height) with Play/Shuffle
-                  // immediately reachable on-screen; enlarge avatar on bigger screens.
-                  final double avatarSize = constraints.maxHeight >= 550.0
-                      ? math
-                            .min(maxAvatarSize, constraints.maxHeight * 0.44)
-                            .clamp(110.0, 256.0)
-                      : (constraints.maxHeight * 0.38).clamp(90.0, 150.0);
-
-                  final Widget avatar = Hero(
-                    tag: 'artist_artwork_${widget.artistName}',
-                    child: firstTrackId != null
-                        ? NixArtwork(
-                            id: firstTrackId,
-                            type: ArtworkType.AUDIO,
-                            width: avatarSize,
-                            height: avatarSize,
-                            borderRadius: BorderRadius.circular(1000),
-                          )
-                        : Container(
-                            width: avatarSize,
-                            height: avatarSize,
-                            decoration: BoxDecoration(
-                              color: colorScheme.surface,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              FlutterRemix.user_4_line,
-                              size: avatarSize * 0.45,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                  );
-
-                  return SafeArea(
-                    top: false,
-                    bottom: false,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Left Pane: Header and playback actions
-                        SizedBox(
-                          width: leftPaneWidth,
-                          height: double.infinity,
-                          child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                const Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: BackButton(),
+                      );
+                    }
+                    return NixScrollbar(
+                      child: CustomScrollView(
+                        scrollCacheExtent: const .pixels(600.0),
+                        physics: const BouncingScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: NixPageHeader(
+                              title: widget.artistName,
+                              subtitle: '${tracks.length} Tracks',
+                              artworkSize: isLandscape ? avatarSize : null,
+                              customArtwork: Hero(
+                                tag: 'artist_artwork_${widget.artistName}',
+                                child: firstTrackId != null
+                                    ? NixArtwork(
+                                        id: firstTrackId,
+                                        type: ArtworkType.AUDIO,
+                                        width: avatarSize,
+                                        height: avatarSize,
+                                        borderRadius: BorderRadius.circular(
+                                          1000,
+                                        ),
+                                      )
+                                    : Container(
+                                        width: avatarSize,
+                                        height: avatarSize,
+                                        decoration: BoxDecoration(
+                                          color: colorScheme.surface,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          FlutterRemix.user_4_line,
+                                          size: avatarSize * 0.35,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                              ),
+                              actionRow: NixActionRow(
+                                playLabel: 'Play',
+                                onShuffle: () => _controller.shuffleArtist(
+                                  context,
+                                  tracks,
+                                  widget.artistName,
                                 ),
-                                NixPageHeader(
-                                  title: widget.artistName,
-                                  subtitle: '${tracks.length} Tracks',
-                                  customArtwork: avatar,
-                                  artworkSize: avatarSize,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                  ),
-                                  actionRow: NixActionRow(
-                                    playLabel: "Play",
-                                    onShuffle: () => _controller.shuffleArtist(
+                                onPlay: () {
+                                  if (tracks.isNotEmpty) {
+                                    _controller.playArtistTrack(
                                       context,
+                                      tracks.first,
                                       tracks,
                                       widget.artistName,
-                                    ),
-                                    onPlay: () {
-                                      if (tracks.isNotEmpty) {
-                                        _controller.playArtistTrack(
-                                          context,
-                                          tracks.first,
-                                          tracks,
-                                          widget.artistName,
-                                        );
-                                      }
-                                    },
-                                  ),
-                                ),
-                                const NixBottomSpacer(),
-                              ],
+                                    );
+                                  }
+                                },
+                              ),
                             ),
                           ),
-                        ),
-
-                        // Vertical divider between columns
-                        VerticalDivider(
-                          width: 1,
-                          thickness: 1,
-                          color:
-                              colorScheme.outlineVariant.withValues(alpha: 0.3),
-                        ),
-
-                        // Right Pane: Track list
-                        Expanded(
-                          child: tracks.isEmpty
-                              ? const Center(
-                                  child: NixEmptyState(
-                                    icon: FlutterRemix.user_4_line,
-                                    title: "No tracks found",
-                                  ),
-                                )
-                              : LayoutBuilder(
-                                  builder: (context, rightConstraints) =>
-                                      NixScrollbar(
-                                    child: CustomScrollView(
-                                      physics: const BouncingScrollPhysics(),
-                                      slivers: [
-                                        SliverPadding(
-                                          padding:
-                                              PaddingController.centeredHorizontalPadding(
-                                                availableWidth:
-                                                    rightConstraints.maxWidth,
-                                                maxContentWidth: 880.0,
-                                                minPadding: 16.0,
-                                                top: 12.0,
-                                                bottom: 12.0,
-                                              ),
-                                          sliver: _buildArtistTracksList(
-                                            tracks,
-                                          ),
-                                        ),
-                                        const NixBottomSpacer.sliver(),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                          SliverPadding(
+                            padding: EdgeInsets.only(
+                              left: padding.left,
+                              right: padding.right,
+                            ),
+                            sliver: _buildArtistTracksList(tracks),
+                          ),
+                          const NixBottomSpacer.sliver(),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               );
             },
           ),

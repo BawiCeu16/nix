@@ -38,6 +38,7 @@ class NixArtwork extends StatelessWidget {
 
   final double? width;
   final double? height;
+  final double? cacheExtent;
 
   const NixArtwork({
     super.key,
@@ -49,13 +50,15 @@ class NixArtwork extends StatelessWidget {
     this.shape,
     this.width,
     this.height,
+    this.cacheExtent,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final effectiveShape =
-        shape ?? context.select<SettingsProvider, ArtworkShape>((s) => s.artworkShape);
+        shape ??
+        context.select<SettingsProvider, ArtworkShape>((s) => s.artworkShape);
     final currentQuality =
         quality ??
         context.select<SettingsProvider, NixArtworkQuality>(
@@ -64,26 +67,43 @@ class NixArtwork extends StatelessWidget {
 
     // Read ArtworkProvider without subscribing to global ChangeNotifier notifications
     final artworkProv = context.read<ArtworkProvider>();
+
+    // Synchronous memory cache fast-path
+    final bool hasCachedEntry = artworkProv.isCached(id, type, currentQuality);
+    final syncBytes = hasCachedEntry
+        ? artworkProv.getSync(id, type, currentQuality)
+        : null;
+
+    // Known-missing artwork needs zero ValueNotifier allocation or listener subscription
+    if (hasCachedEntry && syncBytes == null) {
+      final Widget fallback = RepaintBoundary(
+        child: _buildFallback(colorScheme),
+      );
+      if (width != null || height != null) {
+        return SizedBox(width: width, height: height, child: fallback);
+      }
+      return fallback;
+    }
+
     final double? pixelRatio = MediaQuery.maybeDevicePixelRatioOf(context);
+    final double? decodeWidth =
+        (width != null && width! > 0 && width! < double.infinity)
+        ? width
+        : cacheExtent;
+    final double? decodeHeight =
+        (height != null && height! > 0 && height! < double.infinity)
+        ? height
+        : cacheExtent;
     final int? targetCacheWidth =
-        width != null &&
-            width! > 0 &&
-            width! < double.infinity &&
-            pixelRatio != null
-        ? (width! * pixelRatio).round()
+        decodeWidth != null && decodeWidth > 0 && pixelRatio != null
+        ? (decodeWidth * pixelRatio).round()
         : null;
     final int? targetCacheHeight =
-        height != null &&
-            height! > 0 &&
-            height! < double.infinity &&
-            pixelRatio != null
-        ? (height! * pixelRatio).round()
+        decodeHeight != null && decodeHeight > 0 && pixelRatio != null
+        ? (decodeHeight * pixelRatio).round()
         : null;
 
     final filterQuality = _getFilterQuality(currentQuality);
-
-    // Synchronous memory cache fast-path
-    final syncBytes = artworkProv.getSync(id, type, currentQuality);
 
     Widget content;
     if (syncBytes != null) {

@@ -54,255 +54,162 @@ class _PlaylistViewPageState extends State<PlaylistViewPage> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
+        final bool isSystemPlaylist =
+            widget.playlistId == "recently_played" ||
+            widget.playlistName == "Recently Listened" ||
+            widget.playlistId == "favorites" ||
+            widget.playlistName == "Favorites" ||
+            widget.playlistId == "top_played" ||
+            widget.playlistName == "Top Listened";
+
+        final Playlist pl = context.select<MusicProvider, Playlist>((music) {
+          if (widget.playlistId == "recently_played" ||
+              widget.playlistName == "Recently Listened") {
+            return music.recentlyPlayed;
+          }
+          if (widget.playlistId == "favorites" ||
+              widget.playlistName == "Favorites") {
+            return music.favorites;
+          }
+          if (widget.playlistId == "top_played" ||
+              widget.playlistName == "Top Listened") {
+            return music.topPlayed;
+          }
+          return music.playlists.firstWhere(
+            (p) => p.id == widget.playlistId || p.name == widget.playlistName,
+            orElse: () => music.playlists.first,
+          );
+        });
+
+        final tracks = pl.tracks;
+
+        if (tracks.isEmpty && isSystemPlaylist) {
+          return Scaffold(
+            backgroundColor: colorScheme.surfaceContainer,
+            appBar: AppBar(
+              title: Text(widget.playlistName),
+              backgroundColor: colorScheme.surfaceContainer,
+              scrolledUnderElevation: 0,
+              centerTitle: true,
+            ),
+            body: const SafeArea(
+              child: NixEmptyState(
+                icon: FlutterRemix.music_2_line,
+                title: "No tracks here yet",
+              ),
+            ),
+          );
+        }
+
         return Scaffold(
           backgroundColor: colorScheme.surfaceContainer,
-          body: Consumer<MusicProvider>(
-            builder: (context, music, child) {
-              Playlist? pl;
-              bool isSystemPlaylist = false;
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final Size mediaSize = MediaQuery.sizeOf(context);
+              final EdgeInsets safePad = MediaQuery.paddingOf(context);
+              final bool isLandscape = mediaSize.width > mediaSize.height;
+              final double safeHeight = math.max(
+                0.0,
+                constraints.maxHeight - safePad.top,
+              );
+              final double coverSize = !isLandscape
+                  ? 300.0
+                  : (safeHeight < 550.0
+                        ? (safeHeight * 0.34).clamp(110.0, 150.0)
+                        : (safeHeight * 0.36).clamp(180.0, 260.0));
 
-              if (widget.playlistId == "recently_played" ||
-                  widget.playlistName == "Recently Listened") {
-                pl = music.recentlyPlayed;
-                isSystemPlaylist = true;
-              } else if (widget.playlistId == "favorites" ||
-                  widget.playlistName == "Favorites") {
-                pl = music.favorites;
-                isSystemPlaylist = true;
-              } else if (widget.playlistId == "top_played" ||
-                  widget.playlistName == "Top Listened") {
-                pl = music.topPlayed;
-                isSystemPlaylist = true;
-              } else {
-                pl = music.playlists.firstWhere(
-                  (p) =>
-                      p.id == widget.playlistId ||
-                      p.name == widget.playlistName,
-                  orElse: () => music.playlists.first,
-                );
-              }
-
-              final tracks = List<Track>.from(pl.tracks);
-
-              if (tracks.isEmpty && isSystemPlaylist) {
-                return const NixEmptyState(
-                  icon: FlutterRemix.music_2_line,
-                  title: "No tracks here yet",
-                );
-              }
-
-              return LayoutBuilder(
-                builder: (context, constraints) {
-                  final bool isWide = constraints.maxWidth >= 600;
-
-                  if (!isWide) {
-                    return NestedScrollView(
-                      floatHeaderSlivers: true,
-                      headerSliverBuilder: (context, innerBoxIsScrolled) {
-                        return [
-                          SliverAppBar(
-                            title: Text(widget.playlistName),
-                            backgroundColor: colorScheme.surfaceContainer,
-                            scrolledUnderElevation: 0,
-                            centerTitle: true,
-                            pinned: false,
-                            floating: true,
-                            snap: true,
-                            forceElevated: innerBoxIsScrolled,
-                            actions: [
-                              IconButton(
-                                icon: const Icon(FlutterRemix.edit_line),
-                                onPressed: () =>
-                                    PlaylistDialogs.showPlaylistActionDialog(
-                                      context,
-                                      initialName: widget.playlistName,
-                                      playlistId: widget.playlistId,
-                                    ),
+              return NestedScrollView(
+                floatHeaderSlivers: true,
+                headerSliverBuilder: (context, innerBoxIsScrolled) {
+                  return [
+                    SliverAppBar(
+                      title: Text(widget.playlistName),
+                      backgroundColor: colorScheme.surfaceContainer,
+                      scrolledUnderElevation: 0,
+                      centerTitle: true,
+                      pinned: false,
+                      floating: true,
+                      snap: true,
+                      forceElevated: innerBoxIsScrolled,
+                      actions: [
+                        IconButton(
+                          icon: const Icon(FlutterRemix.edit_line),
+                          onPressed: () =>
+                              PlaylistDialogs.showPlaylistActionDialog(
+                                context,
+                                initialName: widget.playlistName,
+                                playlistId: widget.playlistId,
                               ),
-                            ],
-                          ),
-                        ];
-                      },
-                      body: NixScrollbar(
-                        child: CustomScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: NixPageHeader(
-                                title: pl!.name,
-                                subtitle: '${tracks.length} Tracks',
-                                customArtwork: NixPlaylistCover(
-                                  playlist: pl,
-                                  size: 300,
-                                  radius: 24,
-                                ),
-                                actionRow: NixActionRow(
-                                  playLabel: 'Play',
-                                  onShuffle: () =>
-                                      _controller.shufflePlaylist(context, pl!),
-                                  onPlay: () =>
-                                      _controller.playPlaylist(context, pl!),
-                                ),
-                              ),
-                            ),
-                            SliverPadding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              sliver: isSystemPlaylist
-                                  ? _buildPlaylistTrackSliver(
-                                      pl: pl,
-                                      tracks: tracks,
-                                    )
-                                  : SliverToBoxAdapter(
-                                      child: _buildPlaylistTrackList(
-                                        context: context,
-                                        pl: pl,
-                                        tracks: tracks,
-                                        isSystemPlaylist: isSystemPlaylist,
-                                      ),
-                                    ),
-                            ),
-                            const NixBottomSpacer.sliver(
-                              key: ValueKey('padding'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  // 2-column landscape split view (>= 600px)
-                  final double leftWidth = (constraints.maxWidth * 0.38).clamp(
-                    260.0,
-                    320.0,
-                  );
-                  final double maxArtworkSize = math.max(
-                    130.0,
-                    leftWidth - 40.0,
-                  );
-                  final double artworkSize = math
-                      .min(maxArtworkSize, constraints.maxHeight * 0.56)
-                      .clamp(130.0, 280.0);
-
-                  return SafeArea(
-                    top: false,
-                    bottom: false,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Left Column: Artwork, Info, Actions
-                        SizedBox(
-                          width: leftWidth,
-                          height: double.infinity,
-                          child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const BackButton(),
-                                    IconButton(
-                                      icon: const Icon(FlutterRemix.edit_line),
-                                      onPressed: () =>
-                                          PlaylistDialogs.showPlaylistActionDialog(
-                                            context,
-                                            initialName: widget.playlistName,
-                                            playlistId: widget.playlistId,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                                NixPageHeader(
-                                  title: pl!.name,
-                                  subtitle: "${tracks.length} Tracks",
-                                  customArtwork: NixPlaylistCover(
-                                    playlist: pl,
-                                    size: artworkSize,
-                                    radius: 20,
-                                  ),
-                                  artworkSize: artworkSize,
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8,
-                                  ),
-                                  actionRow: NixActionRow(
-                                    playLabel: "Play",
-                                    onShuffle: () => _controller
-                                        .shufflePlaylist(context, pl!),
-                                    onPlay: () =>
-                                        _controller.playPlaylist(context, pl!),
-                                  ),
-                                ),
-                                const NixBottomSpacer(),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        // Vertical divider between columns
-                        VerticalDivider(
-                          width: 1,
-                          thickness: 1,
-                          color: colorScheme.outlineVariant.withValues(
-                            alpha: 0.3,
-                          ),
-                        ),
-
-                        // Right Column: Reorderable Tracklist
-                        Expanded(
-                          child: tracks.isEmpty
-                              ? const Center(
-                                  child: NixEmptyState(
-                                    icon: FlutterRemix.music_2_line,
-                                    title: "No tracks here yet",
-                                  ),
-                                )
-                              : LayoutBuilder(
-                                  builder: (context, rightConstraints) =>
-                                      NixScrollbar(
-                                    child: CustomScrollView(
-                                      physics: const BouncingScrollPhysics(),
-                                      slivers: [
-                                        SliverPadding(
-                                          padding:
-                                              PaddingController.centeredHorizontalPadding(
-                                                availableWidth:
-                                                    rightConstraints.maxWidth,
-                                                maxContentWidth: 880.0,
-                                                minPadding: 12.0,
-                                              ),
-                                          sliver: isSystemPlaylist
-                                              ? _buildPlaylistTrackSliver(
-                                                  pl: pl!,
-                                                  tracks: tracks,
-                                                )
-                                              : SliverToBoxAdapter(
-                                                  child: _buildPlaylistTrackList(
-                                                    context: context,
-                                                    pl: pl!,
-                                                    tracks: tracks,
-                                                    isSystemPlaylist:
-                                                        isSystemPlaylist,
-                                                  ),
-                                                ),
-                                        ),
-                                        const NixBottomSpacer.sliver(
-                                          key: ValueKey('padding'),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
                         ),
                       ],
                     ),
-                  );
+                  ];
                 },
+                body: PaddingController.centeredResponsiveBody(
+                  maxContentWidth: 880.0,
+                  minPadding: 12.0,
+                  builder: (context, padding) {
+                    if (tracks.isEmpty) {
+                      return const SafeArea(
+                        top: false,
+                        bottom: false,
+                        child: NixEmptyState(
+                          icon: FlutterRemix.music_2_line,
+                          title: 'No tracks here yet',
+                        ),
+                      );
+                    }
+                    return NixScrollbar(
+                      child: CustomScrollView(
+                        scrollCacheExtent: const .pixels(600.0),
+                        physics: const BouncingScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: NixPageHeader(
+                              title: pl.name,
+                              subtitle: '${tracks.length} Tracks',
+                              artworkSize: isLandscape ? coverSize : null,
+                              customArtwork: NixPlaylistCover(
+                                playlist: pl,
+                                size: coverSize,
+                                radius: isLandscape ? 16 : 24,
+                              ),
+                              actionRow: NixActionRow(
+                                playLabel: 'Play',
+                                onShuffle: () =>
+                                    _controller.shufflePlaylist(context, pl),
+                                onPlay: () =>
+                                    _controller.playPlaylist(context, pl),
+                              ),
+                            ),
+                          ),
+                          SliverPadding(
+                            padding: EdgeInsets.only(
+                              left: padding.left,
+                              right: padding.right,
+                            ),
+                            sliver: isSystemPlaylist
+                                ? _buildPlaylistTrackSliver(
+                                    pl: pl,
+                                    tracks: tracks,
+                                  )
+                                : SliverToBoxAdapter(
+                                    child: _buildPlaylistTrackList(
+                                      context: context,
+                                      pl: pl,
+                                      tracks: tracks,
+                                      isSystemPlaylist: isSystemPlaylist,
+                                    ),
+                                  ),
+                          ),
+                          const NixBottomSpacer.sliver(
+                            key: ValueKey('padding'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               );
             },
           ),

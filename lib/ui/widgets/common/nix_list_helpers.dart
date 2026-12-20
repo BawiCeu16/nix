@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
-import 'package:nix_design/nix_design.dart' hide NixDialog;
+import 'package:nix_design/nix_design.dart';
 
 /// Groups items in a non-scrolling [NixListView] without redundant outer
 /// container insets so edges align with enclosing page padding.
@@ -20,8 +19,7 @@ class NixGroupedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool shouldAnimate =
-        enableAppearAnimation ?? !NixDialogScope.of(context);
+    final bool shouldAnimate = enableAppearAnimation ?? false;
     return NixListView(
       enableContainer: false,
       padding: padding,
@@ -31,6 +29,9 @@ class NixGroupedSection extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       enableAppearAnimation: shouldAnimate,
       enableItemTransitions: shouldAnimate,
+      transitionStyle: shouldAnimate
+          ? NixListTransitionStyle.nix
+          : NixListTransitionStyle.none,
       children: children,
     );
   }

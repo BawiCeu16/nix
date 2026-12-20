@@ -13,6 +13,7 @@ import 'package:nix/models/music/track.dart';
 import 'package:nix/models/music/playlist.dart';
 import 'package:nix/core/hive_keys.dart';
 import 'package:nix/providers/settings_provider.dart';
+import 'package:nix/services/background_worker.dart';
 
 /// Loading states for the audio player.
 enum AudioLoadingState { idle, loading, loaded, error }
@@ -54,6 +55,24 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
   bool _isShuffleEnabled = false;
   LoopMode _loopMode = LoopMode.off;
   List<Track> _libraryTracks = [];
+  int _cachedTrackIndex = -1;
+
+  int _getCurrentTrackIndex() {
+    final track = _currentTrack;
+    final playlist = _currentPlaylist;
+    if (track == null || playlist == null) {
+      _cachedTrackIndex = -1;
+      return -1;
+    }
+    final tracks = playlist.tracks;
+    if (_cachedTrackIndex >= 0 &&
+        _cachedTrackIndex < tracks.length &&
+        tracks[_cachedTrackIndex].id == track.id) {
+      return _cachedTrackIndex;
+    }
+    _cachedTrackIndex = tracks.indexWhere((t) => t.id == track.id);
+    return _cachedTrackIndex;
+  }
 
   void _updateShuffledNextTrack() {
     if (!_isShuffleEnabled ||
@@ -114,7 +133,7 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
       return false;
     }
     if (_isShuffleEnabled) return true;
-    final currentIndex = tracks.indexWhere((t) => t.id == _currentTrack!.id);
+    final currentIndex = _getCurrentTrackIndex();
     if (currentIndex != -1 && currentIndex < tracks.length - 1) return true;
     if (_loopMode == LoopMode.all) return true;
     if (_settingsProvider?.autoPlay == true && _libraryTracks.isNotEmpty) {
@@ -132,7 +151,7 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
       return false;
     }
     if (_isShuffleEnabled) return true;
-    final currentIndex = tracks.indexWhere((t) => t.id == _currentTrack!.id);
+    final currentIndex = _getCurrentTrackIndex();
     if (currentIndex > 0) return true;
     if (_loopMode == LoopMode.all) return true;
     return false;
@@ -154,7 +173,7 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
       return _shuffledNextTrack;
     }
 
-    final currentIndex = tracks.indexWhere((t) => t.id == _currentTrack!.id);
+    final currentIndex = _getCurrentTrackIndex();
 
     // 1. Check for next track in playlist
     if (currentIndex != -1 && currentIndex < tracks.length - 1) {
@@ -179,13 +198,13 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
     }
 
     if (_isShuffleEnabled) {
-      final currentIndex = tracks.indexWhere((t) => t.id == _currentTrack!.id);
+      final currentIndex = _getCurrentTrackIndex();
       if (currentIndex > 0) return tracks[currentIndex - 1];
       if (_loopMode == LoopMode.all && tracks.isNotEmpty) return tracks.last;
       return null;
     }
 
-    final currentIndex = tracks.indexWhere((t) => t.id == _currentTrack!.id);
+    final currentIndex = _getCurrentTrackIndex();
 
     if (currentIndex > 0) {
       return tracks[currentIndex - 1];
@@ -209,12 +228,34 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
       ? (position.inMilliseconds / duration!.inMilliseconds).clamp(0.0, 1.0)
       : 0.0;
 
-  Stream<bool> get isPlayingStream => _audioPlayer.playerStateStream
-      .map(
-        (state) =>
-            state.playing && state.processingState != ProcessingState.completed,
-      )
-      .distinct();
+  Stream<PlayerState>? _cachedIsPlayingSource;
+  Stream<bool>? _cachedIsPlayingStream;
+
+  Stream<bool> get isPlayingStream {
+    final source = playerStateStream;
+    if (!source.isBroadcast) {
+      return source
+          .map(
+            (state) =>
+                state.playing &&
+                state.processingState != ProcessingState.completed,
+          )
+          .distinct();
+    }
+    if (!identical(source, _cachedIsPlayingSource) ||
+        _cachedIsPlayingStream == null) {
+      _cachedIsPlayingSource = source;
+      _cachedIsPlayingStream = source
+          .map(
+            (state) =>
+                state.playing &&
+                state.processingState != ProcessingState.completed,
+          )
+          .distinct()
+          .asBroadcastStream(onCancel: (sub) => sub.cancel());
+    }
+    return _cachedIsPlayingStream!;
+  }
   Stream<Duration> get positionStream => _audioPlayer.positionStream;
   Stream<Duration?> get durationStream => _audioPlayer.durationStream;
   Stream<PlayerState> get playerStateStream => _audioPlayer.playerStateStream;
@@ -251,8 +292,8 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
 
     final currentTrack = _currentTrack;
     final currentPlaylist = _currentPlaylist;
-    final queueIndex = (currentTrack != null && currentPlaylist != null)
-        ? currentPlaylist.tracks.indexWhere((t) => t.id == currentTrack.id)
+    final int? queueIndex = (currentTrack != null && currentPlaylist != null)
+        ? _getCurrentTrackIndex()
         : null;
 
     final isActuallyPlaying =
@@ -303,10 +344,18 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
     // Set up audio player
     await _syncAudioPlayerLoopMode();
 
+    bool? lastPlayerPlaying;
+    ProcessingState? lastProcessingState;
     _audioPlayer.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.completed) {
         playNext();
       }
+      if (lastPlayerPlaying == state.playing &&
+          lastProcessingState == state.processingState) {
+        return;
+      }
+      lastPlayerPlaying = state.playing;
+      lastProcessingState = state.processingState;
       notifyListeners();
       _updatePlaybackState();
     });
@@ -318,6 +367,9 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
 
     int pendingDurationDeltaMs = 0;
     int lastDurationFlushTimestamp = 0;
+    int? savedPosTrackId;
+    int? savedPosMs;
+    bool clearedSavedPosForSegment = false;
 
     void flushPlayDuration(int trackId) {
       if (pendingDurationDeltaMs > 0 &&
@@ -336,12 +388,17 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
         _lastPlaybackPosition = null;
         return;
       }
+      if (savedPosTrackId != currentTrack.id) {
+        savedPosTrackId = currentTrack.id;
+        savedPosMs = null;
+        clearedSavedPosForSegment = false;
+      }
 
       final isPlaying = _audioPlayer.playing;
       final duration = _audioPlayer.duration;
       final settings = _settingsProvider;
 
-      // 1. Resume position saving (throttled to every 3 seconds)
+      // 1. Resume position saving (cached in memory between 3s flushes to avoid 5Hz Hive reads)
       if (settings?.resumeFromPlayedDuration == true && duration != null) {
         final posMs = pos.inMilliseconds;
         final durMs = duration.inMilliseconds;
@@ -350,13 +407,19 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
         if (Hive.isBoxOpen(HiveKeys.trackPositionsBox)) {
           final positionBox = Hive.box<int>(HiveKeys.trackPositionsBox);
           if (pos.inSeconds > 5 && remainingMs > 5000) {
-            final lastSaved = positionBox.get(currentTrack.id);
-            if (lastSaved == null || (lastSaved - posMs).abs() >= 3000) {
+            savedPosMs ??= positionBox.get(currentTrack.id);
+            if (savedPosMs == null || (savedPosMs! - posMs).abs() >= 3000) {
               positionBox.put(currentTrack.id, posMs);
+              savedPosMs = posMs;
+              clearedSavedPosForSegment = false;
             }
           } else if (remainingMs <= 5000 || pos.inSeconds <= 5) {
-            if (positionBox.containsKey(currentTrack.id)) {
-              positionBox.delete(currentTrack.id);
+            if (!clearedSavedPosForSegment) {
+              if (positionBox.containsKey(currentTrack.id)) {
+                positionBox.delete(currentTrack.id);
+              }
+              savedPosMs = null;
+              clearedSavedPosForSegment = true;
             }
           }
         }
@@ -411,7 +474,19 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
       _audioLoadingState = AudioLoadingState.loading;
       _currentTrack = track;
       _currentPlaylist = playlist ?? _getDefaultPlaylistForTrack(track);
+      _cachedTrackIndex = -1;
+      _getCurrentTrackIndex();
       _updateShuffledNextTrack();
+
+      // Synchronously apply cached dynamic seed color in the SAME frame/notification
+      // as _currentTrack to avoid a second full-app MaterialApp theme rebuild.
+      final int? cachedSeed = Hive.isBoxOpen(HiveKeys.colorCacheBox)
+          ? Hive.box<int>(HiveKeys.colorCacheBox).get(track.id)
+          : null;
+      if (cachedSeed != null) {
+        _dynamicSeedColor = Color(cachedSeed);
+      }
+
       _updatePlaybackState();
       notifyListeners();
 
@@ -454,8 +529,10 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
           await _syncAudioPlayerLoopMode();
           if (currentToken == _playbackSelectionToken) {
             await _audioPlayer.play();
-            _audioLoadingState = AudioLoadingState.loaded;
-            notifyListeners();
+            if (_audioLoadingState != AudioLoadingState.loaded) {
+              _audioLoadingState = AudioLoadingState.loaded;
+              notifyListeners();
+            }
           }
         } catch (e) {
           if (currentToken == _playbackSelectionToken) {
@@ -466,8 +543,10 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
         }
       }());
 
-      // Branch B: Theming & Visuals (Parallel)
-      _updateDynamicSeedColorForTrack(track, currentToken);
+      // Branch B: Theming & Visuals (Parallel — only extract async on cache miss)
+      if (cachedSeed == null) {
+        _updateDynamicSeedColorForTrack(track, currentToken);
+      }
 
       // Branch C: Metadata & System Integration (Parallel)
       unawaited(() async {
@@ -531,7 +610,8 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
 
       // 3. PHASE 3: Post-playback adjustments
       // Apply speed from settings AFTER the player has started
-      if (_settingsProvider?.resetSpeedOnNewTrack == true) {
+      if (_settingsProvider?.resetSpeedOnNewTrack == true &&
+          (_settingsProvider?.playbackSpeed ?? 1.0) != 1.0) {
         _settingsProvider?.setPlaybackSpeed(1.0);
       }
       _audioPlayer.setSpeed(_settingsProvider?.playbackSpeed ?? 1.0);
@@ -557,14 +637,17 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
     final cache = Hive.box<int>(HiveKeys.colorCacheBox);
     final cachedColor = cache.get(track.id);
 
-    if (cachedColor != null) {
+      if (cachedColor != null) {
       // Guard: Only apply if this is still the current request
       if (requestToken != null && requestToken != _playbackSelectionToken) {
         return;
       }
 
-      _dynamicSeedColor = Color(cachedColor);
-      notifyListeners();
+      final nextColor = Color(cachedColor);
+      if (_dynamicSeedColor != nextColor) {
+        _dynamicSeedColor = nextColor;
+        notifyListeners();
+      }
       return;
     }
 
@@ -575,7 +658,7 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
         extractBytes = await _audioQuery.queryArtwork(
           track.id,
           ArtworkType.AUDIO,
-          size: 100,
+          size: 64,
         );
       }
 
@@ -585,8 +668,8 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
       }
 
       if (extractBytes != null) {
-        final scheme = await ColorScheme.fromImageProvider(
-          provider: MemoryImage(extractBytes),
+        final seedArgb = await BackgroundWorker.extractSeedArgbFromEncodedBytes(
+          extractBytes,
         );
 
         // Final guard before updating state
@@ -594,11 +677,18 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
           return;
         }
 
-        _dynamicSeedColor = scheme.primary;
-        await cache.put(track.id, _dynamicSeedColor!.toARGB32());
-        notifyListeners();
-      } else {
-        if (requestToken == null || requestToken == _playbackSelectionToken) {
+        if (seedArgb != null) {
+          final nextColor = Color(seedArgb);
+          await cache.put(track.id, seedArgb);
+          if (_dynamicSeedColor != nextColor) {
+            _dynamicSeedColor = nextColor;
+            notifyListeners();
+          }
+          return;
+        }
+      }
+      if (requestToken == null || requestToken == _playbackSelectionToken) {
+        if (_dynamicSeedColor != null) {
           _dynamicSeedColor = null;
           notifyListeners();
         }
@@ -875,16 +965,13 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
         return QueueResult.duplicate;
       }
 
-      final currentIndex = _currentTrack != null
-          ? _currentPlaylist!.tracks.indexWhere(
-              (t) => t.id == _currentTrack!.id,
-            )
-          : -1;
+      final currentIndex = _getCurrentTrackIndex();
       final nextIndex = currentIndex + 1;
 
       final tracks = List<Track>.from(_currentPlaylist!.tracks);
       tracks.insert(nextIndex, track);
       _currentPlaylist = _currentPlaylist!.copyWith(tracks: tracks);
+      _cachedTrackIndex = currentIndex;
       notifyListeners();
       return QueueResult.success;
     } catch (e) {
@@ -929,6 +1016,7 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
           : -1;
       tracks.insert(currentIndex + 1, t);
       _currentPlaylist = _currentPlaylist!.copyWith(tracks: tracks);
+      _cachedTrackIndex = currentIndex;
       notifyListeners();
     }
   }
@@ -940,6 +1028,7 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
       final tracks = List<Track>.from(_currentPlaylist!.tracks);
       final removedTrack = tracks.removeAt(index);
       _currentPlaylist = _currentPlaylist!.copyWith(tracks: tracks);
+      _cachedTrackIndex = -1;
       if (removedTrack == _currentTrack) {
         if (_currentPlaylist!.tracks.isNotEmpty) {
           playNext();
@@ -959,6 +1048,7 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
     final track = tracks.removeAt(oldIndex);
     tracks.insert(newIndex, track);
     _currentPlaylist = _currentPlaylist!.copyWith(tracks: tracks);
+    _cachedTrackIndex = -1;
     notifyListeners();
   }
 
@@ -966,6 +1056,7 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
     if (_currentPlaylist != null && _currentPlaylist!.tracks.isNotEmpty) {
       final tracks = List<Track>.from(_currentPlaylist!.tracks)..shuffle();
       _currentPlaylist = _currentPlaylist!.copyWith(tracks: tracks);
+      _cachedTrackIndex = -1;
       notifyListeners();
     }
   }
@@ -973,12 +1064,14 @@ class CurrentMusicProvider extends BaseAudioHandler with ChangeNotifier {
   void clearQueue() {
     if (_currentPlaylist != null) {
       _currentPlaylist = _currentPlaylist!.copyWith(tracks: []);
+      _cachedTrackIndex = -1;
       stop();
     }
   }
 
   void updatePlaylist(Playlist playlist) {
     _currentPlaylist = playlist;
+    _cachedTrackIndex = -1;
     notifyListeners();
   }
 

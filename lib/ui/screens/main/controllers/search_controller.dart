@@ -18,6 +18,11 @@ class SearchPageController with ChangeNotifier {
   List<Playlist> _searchPlaylists = [];
   List<Album> _searchAlbums = [];
 
+  String _activeQuery = '';
+  MusicProvider? _activeMusic;
+  int? _lastLibrarySig;
+  final Set<SearchFilter> _computedFilters = {};
+
   SearchFilter get selectedFilter => _selectedFilter;
   List<Track> get searchResults => _searchResults;
   List<Artist> get searchArtists => _searchArtists;
@@ -37,13 +42,49 @@ class SearchPageController with ChangeNotifier {
     }
   }
 
+  void _computeFilter(SearchFilter filter, String query, MusicProvider music) {
+    switch (filter) {
+      case SearchFilter.tracks:
+        _searchResults = music.searchTracks(query);
+      case SearchFilter.artists:
+        _searchArtists = music.searchArtists(query);
+      case SearchFilter.playlists:
+        final lowerQuery = query.toLowerCase();
+        _searchPlaylists = music.playlists
+            .where((p) => p.name.toLowerCase().contains(lowerQuery))
+            .toList();
+      case SearchFilter.albums:
+        _searchAlbums = music.searchAlbums(query);
+    }
+    _computedFilters.add(filter);
+  }
+
   void setFilter(SearchFilter filter) {
     if (_selectedFilter == filter) return;
     _selectedFilter = filter;
+    if (_activeQuery.isNotEmpty &&
+        _activeMusic != null &&
+        !_computedFilters.contains(filter)) {
+      _computeFilter(filter, _activeQuery, _activeMusic!);
+    }
     notifyListeners();
   }
 
+  void syncLibrarySignature(MusicProvider music, int signature) {
+    if (_lastLibrarySig == signature) return;
+    _lastLibrarySig = signature;
+    if (_activeQuery.isNotEmpty) {
+      _activeMusic = music;
+      _computedFilters.clear();
+      _computeFilter(_selectedFilter, _activeQuery, music);
+    }
+  }
+
   void onSearchChanged(String query, MusicProvider music) {
+    _activeQuery = query;
+    _activeMusic = music;
+    _computedFilters.clear();
+
     if (query.isEmpty) {
       _searchResults = [];
       _searchArtists = [];
@@ -53,12 +94,7 @@ class SearchPageController with ChangeNotifier {
       return;
     }
 
-    _searchResults = music.searchTracks(query);
-    _searchArtists = music.searchArtists(query);
-    _searchPlaylists = music.playlists
-        .where((p) => p.name.toLowerCase().contains(query.toLowerCase()))
-        .toList();
-    _searchAlbums = music.searchAlbums(query);
+    _computeFilter(_selectedFilter, query, music);
     notifyListeners();
   }
 

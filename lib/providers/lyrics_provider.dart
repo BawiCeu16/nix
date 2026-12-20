@@ -10,7 +10,7 @@ class LyricsProvider with ChangeNotifier {
   final LyricsService _service;
 
   LyricsProvider({LyricsService? service})
-      : _service = service ?? LyricsService();
+    : _service = service ?? LyricsService();
 
   SettingsProvider? _settingsProvider;
   CurrentMusicProvider? _currentMusicProvider;
@@ -62,8 +62,30 @@ class LyricsProvider with ChangeNotifier {
             checkAndFetch();
           }
         });
+      } else if (currentMusic.currentTrack != null) {
+        final Track nextTrack = currentMusic.currentTrack!;
+        final int gen = _fetchGeneration;
+        Future.microtask(() => _prewarmCachedLyrics(nextTrack, gen));
       }
     }
+  }
+
+  Future<void> _prewarmCachedLyrics(Track track, int gen) async {
+    if (gen != _fetchGeneration ||
+        _currentMusicProvider?.currentTrack?.id != track.id ||
+        track.id == _fetchedTrackId) {
+      return;
+    }
+    final cacheKey = _service.getCacheKey(track.title, track.artist);
+    final cached = _service.getCachedLyrics(cacheKey);
+    if (cached == null) return;
+    if (gen != _fetchGeneration ||
+        _currentMusicProvider?.currentTrack?.id != track.id) {
+      return;
+    }
+    _fetchedTrackId = track.id;
+    _isLoading = false;
+    await _handleLyricsDataAsync(cached, expectedGen: gen, trackId: track.id);
   }
 
   void setActiveSync(bool active) {
@@ -89,7 +111,8 @@ class LyricsProvider with ChangeNotifier {
       if (track.id != _fetchedTrackId) {
         _fetchedTrackId = track.id;
         _isLoading = false;
-        _handleLyricsData(cached);
+        final int gen = _fetchGeneration;
+        _handleLyricsDataAsync(cached, expectedGen: gen, trackId: track.id);
       }
       return;
     }
@@ -117,8 +140,14 @@ class LyricsProvider with ChangeNotifier {
       }
 
       if (data != null) {
-        _handleLyricsData(data);
+        _isLoading = false;
+        await _handleLyricsDataAsync(
+          data,
+          expectedGen: gen,
+          trackId: track.id,
+        );
       } else {
+        _isLoading = false;
         _plainLyrics = "Lyrics not found.";
         _syncedLyrics = null;
         _currentIndex = -1;
@@ -130,6 +159,7 @@ class LyricsProvider with ChangeNotifier {
           _currentMusicProvider?.currentTrack?.id != track.id) {
         return;
       }
+      _isLoading = false;
       _plainLyrics = "Error fetching lyrics.";
       _syncedLyrics = null;
       _currentIndex = -1;
@@ -143,18 +173,45 @@ class LyricsProvider with ChangeNotifier {
     }
   }
 
-  void _handleLyricsData(Map<String, dynamic> data) {
-    if (data['syncedLyrics'] != null &&
-        data['syncedLyrics'].toString().trim().isNotEmpty) {
-      final parsed = _service.parseLrc(data['syncedLyrics'].toString());
+  Future<void> _handleLyricsDataAsync(
+    Map<String, dynamic> data, {
+    required int expectedGen,
+    required int trackId,
+  }) async {
+    final rawSynced = data['syncedLyrics']?.toString().trim();
+    if (rawSynced != null && rawSynced.isNotEmpty) {
+      final parsed = await _service.parseLrcAsync(rawSynced);
+      if (expectedGen != _fetchGeneration ||
+          _currentMusicProvider?.currentTrack?.id != trackId) {
+        return;
+      }
       if (parsed.isNotEmpty) {
         _syncedLyrics = parsed;
         _plainLyrics = null;
+        _updatePositionListener(notifyOnIndexChange: false);
         notifyListeners();
-        _updatePositionListener();
         return;
       }
     }
+    _applyPlainOrEmptyLyricsData(data);
+  }
+
+  void _handleLyricsData(Map<String, dynamic> data) {
+    final rawSynced = data['syncedLyrics']?.toString().trim();
+    if (rawSynced != null && rawSynced.isNotEmpty) {
+      final parsed = _service.parseLrc(rawSynced);
+      if (parsed.isNotEmpty) {
+        _syncedLyrics = parsed;
+        _plainLyrics = null;
+        _updatePositionListener(notifyOnIndexChange: false);
+        notifyListeners();
+        return;
+      }
+    }
+    _applyPlainOrEmptyLyricsData(data);
+  }
+
+  void _applyPlainOrEmptyLyricsData(Map<String, dynamic> data) {
     final plainRaw = data['plainLyrics']?.toString().trim();
     if (plainRaw != null && plainRaw.isNotEmpty) {
       _plainLyrics = plainRaw;
@@ -165,11 +222,11 @@ class LyricsProvider with ChangeNotifier {
     }
     _syncedLyrics = null;
     _currentIndex = -1;
+    _updatePositionListener(notifyOnIndexChange: false);
     notifyListeners();
-    _updatePositionListener();
   }
 
-  void _updatePositionListener() {
+  void _updatePositionListener({bool notifyOnIndexChange = true}) {
     final currentMusic = _currentMusicProvider;
     if (currentMusic == null) return;
 
@@ -177,7 +234,7 @@ class LyricsProvider with ChangeNotifier {
 
     if (isLyricsVisible && _syncedLyrics != null) {
       final currentPos = currentMusic.position;
-      _updateIndexForPosition(currentPos);
+      _updateIndexForPosition(currentPos, notify: notifyOnIndexChange);
 
       _positionSubscription ??= currentMusic.positionStream.listen((pos) {
         _updateIndexForPosition(pos);
@@ -194,7 +251,7 @@ class LyricsProvider with ChangeNotifier {
     }
   }
 
-  void _updateIndexForPosition(Duration pos) {
+  void _updateIndexForPosition(Duration pos, {bool notify = true}) {
     final lyrics = _syncedLyrics;
     if (lyrics == null || lyrics.isEmpty) return;
 
@@ -217,7 +274,9 @@ class LyricsProvider with ChangeNotifier {
 
     if (newIndex != _currentIndex) {
       _currentIndex = newIndex;
-      notifyListeners();
+      if (notify) {
+        notifyListeners();
+      }
     }
 
     _scheduleNextLineBoundary(pos, newIndex, lyrics, isPlaying: isPlaying);
@@ -239,8 +298,10 @@ class LyricsProvider with ChangeNotifier {
     final Duration delta = triggerPos - pos;
     if (delta <= Duration.zero || delta > _subTickScheduleWindow) return;
 
-    final double speed =
-        (_settingsProvider?.playbackSpeed ?? 1.0).clamp(0.25, 4.0);
+    final double speed = (_settingsProvider?.playbackSpeed ?? 1.0).clamp(
+      0.25,
+      4.0,
+    );
     final int wallDelayMs = (delta.inMilliseconds / speed).round();
     if (wallDelayMs <= 0) return;
 

@@ -735,7 +735,8 @@ void main() {
         final playButton = find.text('Play');
         if (playButton.evaluate().isNotEmpty) {
           await tester.tap(playButton.first);
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
         }
         tester.expectNoOverflow();
       });
@@ -916,7 +917,8 @@ void main() {
         final playButton = find.text('Play');
         if (playButton.evaluate().isNotEmpty) {
           await tester.tap(playButton.first);
-          await tester.pumpAndSettle();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
         }
         tester.expectNoOverflow();
       });

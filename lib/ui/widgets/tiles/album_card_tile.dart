@@ -33,10 +33,12 @@ class AlbumCardTile extends StatelessWidget {
       (s) => s.splitCdWhenHalfOpen,
     );
 
+    final double targetSize = size ?? 160;
     final artworkWidget = useCdArtworkStyle
         ? NixCustomizableCDWidget(
-            size: size ?? 160,
+            size: targetSize,
             state: CDCoverState.closed,
+            enableMotion: false,
             splitWhenHalfOpen: splitCdWhenHalfOpen,
             seedId: title,
             coverImage: Stack(
@@ -46,6 +48,7 @@ class AlbumCardTile extends StatelessWidget {
                   id: firstTrackId ?? 0,
                   type: ArtworkType.AUDIO,
                   fit: BoxFit.cover,
+                  cacheExtent: targetSize,
                 ),
                 Transform.scale(
                   scale: 1.15,
@@ -58,21 +61,16 @@ class AlbumCardTile extends StatelessWidget {
                 ),
               ],
             ),
-            discImage: NixArtwork(
-              id: firstTrackId ?? 0,
-              type: ArtworkType.AUDIO,
-              fit: BoxFit.cover,
-            ),
+            discImage: null,
           )
-        : ClipRRect(
+        : NixArtwork(
+            id: firstTrackId ?? 0,
+            type: ArtworkType.AUDIO,
+            fit: BoxFit.cover,
+            width: size,
+            height: size,
+            cacheExtent: targetSize,
             borderRadius: BorderRadius.circular(12),
-            child: NixArtwork(
-              id: firstTrackId ?? 0,
-              type: ArtworkType.AUDIO,
-              fit: BoxFit.cover,
-              width: size,
-              height: size,
-            ),
           );
 
     return Card(

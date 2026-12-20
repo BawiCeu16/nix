@@ -215,7 +215,8 @@ void main() {
       final playBtn = find.text('Play');
       if (playBtn.evaluate().isNotEmpty) {
         await tester.tap(playBtn.first);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
       }
 
       // 5. Mount main NavigationScreen and assert Miniplayer docked

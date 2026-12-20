@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nix/core/format.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_remix/flutter_remix.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:nix/providers/current_music_provider.dart';
 import 'package:nix_design/nix_design.dart';
 import 'package:nix/core/math_utils.dart';
@@ -131,7 +130,7 @@ class PlayerControls extends StatelessWidget {
               children: [
                 if (revealT > 0.01)
                   Opacity(
-                    opacity: revealT,
+                    opacity: revealT >= 0.999 ? 1.0 : revealT,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10.0),
                       child: _PlayerSlider(
@@ -148,7 +147,7 @@ class PlayerControls extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Opacity(
-                        opacity: revealT,
+                        opacity: revealT >= 0.999 ? 1.0 : revealT,
                         child: BouncingSkipButton.previous(
                           iconSize: 32.0,
                           icon: FlutterRemix.skip_back_fill,
@@ -161,7 +160,7 @@ class PlayerControls extends StatelessWidget {
                       fab,
                       const SizedBox(width: 24),
                       Opacity(
-                        opacity: revealT,
+                        opacity: revealT >= 0.999 ? 1.0 : revealT,
                         child: BouncingSkipButton.next(
                           iconSize: 32.0,
                           icon: FlutterRemix.skip_forward_fill,
@@ -187,7 +186,7 @@ class PlayerControls extends StatelessWidget {
                   right: 0,
                   height: math.min(boundedHeight, sliderSlotHeight),
                   child: Opacity(
-                    opacity: revealT,
+                    opacity: revealT >= 0.999 ? 1.0 : revealT,
                     child: Transform.translate(
                       offset: Offset(0, 16.0 * (1.0 - revealT)),
                       child: OverflowBox(
@@ -205,10 +204,12 @@ class PlayerControls extends StatelessWidget {
                               alignment: Alignment.topCenter,
                               child: SizedBox(
                                 width: sliderInnerWidth,
-                                child: _PlayerSlider(
-                                  currentMusic: currentMusic,
-                                  duration: duration,
-                                  onSecondary: onSecondary,
+                                child: RepaintBoundary(
+                                  child: _PlayerSlider(
+                                    currentMusic: currentMusic,
+                                    duration: duration,
+                                    onSecondary: onSecondary,
+                                  ),
                                 ),
                               ),
                             ),
@@ -238,9 +239,8 @@ class PlayerControls extends StatelessWidget {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Opacity(
-                                opacity: revealT,
-                                child: Transform.translate(
+                              () {
+                                final Widget prevBtn = Transform.translate(
                                   offset: Offset(skipSpread, 0),
                                   child: BouncingSkipButton.previous(
                                     iconSize: skipIconSize,
@@ -250,14 +250,17 @@ class PlayerControls extends StatelessWidget {
                                         onPrevious ??
                                         () => currentMusic.playPrevious(),
                                   ),
-                                ),
-                              ),
+                                );
+                                return Opacity(
+                                  opacity: revealT >= 0.999 ? 1.0 : revealT,
+                                  child: prevBtn,
+                                );
+                              }(),
                               const SizedBox(width: 24),
                               fab,
                               const SizedBox(width: 24),
-                              Opacity(
-                                opacity: revealT,
-                                child: Transform.translate(
+                              () {
+                                final Widget nextBtn = Transform.translate(
                                   offset: Offset(-skipSpread, 0),
                                   child: BouncingSkipButton.next(
                                     iconSize: skipIconSize,
@@ -266,8 +269,12 @@ class PlayerControls extends StatelessWidget {
                                     onPressed:
                                         onNext ?? () => currentMusic.playNext(),
                                   ),
-                                ),
-                              ),
+                                );
+                                return Opacity(
+                                  opacity: revealT >= 0.999 ? 1.0 : revealT,
+                                  child: nextBtn,
+                                );
+                              }(),
                             ],
                           ),
                         ),
@@ -279,32 +286,69 @@ class PlayerControls extends StatelessWidget {
       );
     }
 
-    return AnimatedBuilder(
-      animation: lyricsAnim,
-      builder: (context, child) {
-        final double lyricsT = lyricsAnim.value;
-        final portraitLyrics = NowPlayingPhysics.portraitLyricsOffsets(
-          maxOffset: maxOffset,
-          bottomInset: bottomInset,
-        );
-        final double lyricsControlsDelta =
-            (maxOffset / 7.5) - portraitLyrics.controlsBottom;
-        final double lyricsSliderDelta =
-            (maxOffset / 4.3) - portraitLyrics.sliderBottom;
-        final double expandedFabSize = 80.0 - (10.0 * lyricsT);
-        final double fabSize = rangeProgress(
-          a: 60.0,
-          b: expandedFabSize,
-          c: data.reverseProgress,
-        );
-        // Subtle 4px inward nudge per skip button toward center when lyrics toggle open.
-        final double expandedSkipHPad = 64.0 + (4.0 * lyricsT);
+    final portraitLyrics = NowPlayingPhysics.portraitLyricsOffsets(
+      maxOffset: maxOffset,
+      bottomInset: bottomInset,
+    );
+    final double lyricsControlsDelta =
+        (maxOffset / 7.5) - portraitLyrics.controlsBottom;
+    final double lyricsSliderDelta =
+        (maxOffset / 4.3) - portraitLyrics.sliderBottom;
 
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // CONTROLS & PLAY BUTTON
-            Material(
+    // Hoist heavy StreamBuilder + NixWaveSlider and skip/play controls outside
+    // lyricsAnim.builder via `child` so toggling lyrics never rebuilds or
+    // resubscribes the wave slider while a song is playing.
+    final Widget portraitSliderContent = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: RepaintBoundary(
+          child: _PlayerSlider(
+            currentMusic: currentMusic,
+            duration: duration,
+            onSecondary: onSecondary,
+          ),
+        ),
+      ),
+    );
+
+    final Widget portraitSkipButtons = Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        BouncingSkipButton.previous(
+          iconSize: 36.0,
+          icon: FlutterRemix.skip_back_fill,
+          color: onSecondary,
+          onPressed: onPrevious ?? () => currentMusic.playPrevious(),
+        ),
+        BouncingSkipButton.next(
+          iconSize: 36.0,
+          icon: FlutterRemix.skip_forward_fill,
+          color: onSecondary,
+          onPressed: onNext ?? () => currentMusic.playNext(),
+        ),
+      ],
+    );
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // CONTROLS & PLAY BUTTON
+        AnimatedBuilder(
+          animation: lyricsAnim,
+          child: portraitSkipButtons,
+          builder: (context, cachedSkipButtons) {
+            final double lyricsT = lyricsAnim.value;
+            final double expandedFabSize = 80.0 - (10.0 * lyricsT);
+            final double fabSize = rangeProgress(
+              a: 60.0,
+              b: expandedFabSize,
+              c: data.reverseProgress,
+            );
+            // Subtle 4px inward nudge per skip button toward center when lyrics toggle open.
+            final double expandedSkipHPad = 64.0 + (4.0 * lyricsT);
+
+            return Material(
               type: MaterialType.transparency,
               child: Transform.translate(
                 offset: Offset(
@@ -331,7 +375,9 @@ class PlayerControls extends StatelessWidget {
                         // Next/Previous Buttons
                         if (data.fastOpacity > 0.0)
                           Opacity(
-                            opacity: data.fastOpacity,
+                            opacity: data.fastOpacity >= 0.999
+                                ? 1.0
+                                : data.fastOpacity,
                             child: Padding(
                               padding: EdgeInsets.symmetric(
                                 horizontal:
@@ -342,27 +388,7 @@ class PlayerControls extends StatelessWidget {
                                                 : 0.0) +
                                         1),
                               ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  BouncingSkipButton.previous(
-                                    iconSize: 36.0,
-                                    icon: FlutterRemix.skip_back_fill,
-                                    color: onSecondary,
-                                    onPressed:
-                                        onPrevious ??
-                                        () => currentMusic.playPrevious(),
-                                  ),
-                                  BouncingSkipButton.next(
-                                    iconSize: 36.0,
-                                    icon: FlutterRemix.skip_forward_fill,
-                                    color: onSecondary,
-                                    onPressed:
-                                        onNext ?? () => currentMusic.playNext(),
-                                  ),
-                                ],
-                              ),
+                              child: cachedSkipButtons,
                             ),
                           ),
 
@@ -423,36 +449,32 @@ class PlayerControls extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-            // SLIDER
-            if (data.fastOpacity > 0.0)
-              Opacity(
-                opacity: data.fastOpacity,
+            );
+          },
+        ),
+        // SLIDER (isolated in AnimatedBuilder.child so wave animation runs uninterrupted)
+        if (data.fastOpacity > 0.0)
+          AnimatedBuilder(
+            animation: lyricsAnim,
+            child: portraitSliderContent,
+            builder: (context, cachedSlider) {
+              return Opacity(
+                opacity: data.fastOpacity >= 0.999 ? 1.0 : data.fastOpacity,
                 child: Transform.translate(
                   offset: Offset(
                     0,
                     data.bottomOffset +
                         (-maxOffset / 4.3 * data.progress) +
                         (lyricsSliderDelta *
-                            lyricsT *
+                            lyricsAnim.value *
                             data.bounceClampedProgress),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: _PlayerSlider(
-                        currentMusic: currentMusic,
-                        duration: duration,
-                        onSecondary: onSecondary,
-                      ),
-                    ),
-                  ),
+                  child: cachedSlider,
                 ),
-              ),
-          ],
-        );
-      },
+              );
+            },
+          ),
+      ],
     );
   }
 }
@@ -526,6 +548,9 @@ class _PlayerSliderState extends State<_PlayerSlider> {
     super.dispose();
   }
 
+  static String _formatSeconds(Duration d) => d.shortFormat();
+  static String _formatZero(Duration _) => Duration.zero.shortFormat();
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -534,15 +559,15 @@ class _PlayerSliderState extends State<_PlayerSlider> {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
 
-    return StreamBuilder<PlayerState>(
-      stream: widget.currentMusic.playerStateStream,
-      builder: (context, stateSnap) {
-        final isPlaying =
-            (stateSnap.data?.playing ?? false) &&
-            stateSnap.data?.processingState != ProcessingState.completed;
+    return StreamBuilder<bool>(
+      stream: widget.currentMusic.isPlayingStream,
+      initialData: widget.currentMusic.isPlaying,
+      builder: (context, playingSnap) {
+        final isPlaying = playingSnap.data ?? false;
 
         return StreamBuilder<Duration>(
           stream: widget.currentMusic.positionStream,
+          initialData: widget.currentMusic.position,
           builder: (context, posSnap) {
             final realPos = posSnap.data ?? Duration.zero;
             final dur = widget.duration ?? Duration.zero;
@@ -559,7 +584,7 @@ class _PlayerSliderState extends State<_PlayerSlider> {
                 thumbColor: colorScheme.primary,
                 inactiveColor: colorScheme.primary.withValues(alpha: .3),
                 timestampStyle: timestampStyle,
-                formatDuration: (_) => Duration.zero.shortFormat(),
+                formatDuration: _formatZero,
                 onChanged: null,
               );
             }
@@ -580,7 +605,7 @@ class _PlayerSliderState extends State<_PlayerSlider> {
               thumbColor: colorScheme.primary,
               inactiveColor: colorScheme.primary.withValues(alpha: .3),
               timestampStyle: timestampStyle,
-              formatDuration: (d) => d.shortFormat(),
+              formatDuration: _formatSeconds,
               onChangeStart: _onSliderChangeStart,
               onChanged: (sec) => _onSliderChanged(sec, dur),
               onChangeEnd: (sec) => _onSliderChangeEnd(sec, dur),

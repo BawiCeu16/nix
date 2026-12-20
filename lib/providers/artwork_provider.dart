@@ -33,21 +33,24 @@ class ArtworkProvider extends ChangeNotifier {
   final OnAudioQuery _audioQuery;
 
   static const int _maxCacheSize = 350;
+  static const int _maxCacheBytes = 48 * 1024 * 1024;
   static const int _maxConcurrentFetches = 4;
 
   // In-memory LRU cache (LinkedHashMap preserves insertion order)
   final Map<String, Uint8List?> _cache = {};
+  int _cachedBytes = 0;
 
   // Per-key ValueNotifiers for fine-grained, isolated widget updates
   final Map<String, ValueNotifier<Uint8List?>> _notifiers = {};
 
-  // LIFO queue for pending fetches (newest visible items at index 0)
+  // LIFO queue for pending fetches (newest visible items at the end -> O(1) pop)
   final List<_ArtworkFetchRequest> _queue = [];
 
   // Keys currently in the queue or being processed
   final Set<String> _pendingKeys = {};
 
   int _activeFetches = 0;
+  bool _isDisposed = false;
 
   ArtworkProvider({OnAudioQuery? audioQuery})
     : _audioQuery = audioQuery ?? OnAudioQuery();
@@ -132,14 +135,13 @@ class ArtworkProvider extends ChangeNotifier {
     NixArtworkQuality quality,
     String key,
   ) {
-    if (_pendingKeys.contains(key) || _cache.containsKey(key)) {
+    if (_isDisposed || _pendingKeys.contains(key) || _cache.containsKey(key)) {
       return;
     }
 
     _pendingKeys.add(key);
-    // LIFO priority: Insert at the start so newly visible items are fetched first
-    _queue.insert(
-      0,
+    // O(1) push at end; popped from end for LIFO visibility priority
+    _queue.add(
       _ArtworkFetchRequest(id: id, type: type, quality: quality, key: key),
     );
 
@@ -147,8 +149,10 @@ class ArtworkProvider extends ChangeNotifier {
   }
 
   void _processQueue() {
-    while (_activeFetches < _maxConcurrentFetches && _queue.isNotEmpty) {
-      final request = _queue.removeAt(0);
+    while (!_isDisposed &&
+        _activeFetches < _maxConcurrentFetches &&
+        _queue.isNotEmpty) {
+      final request = _queue.removeLast();
       _activeFetches++;
       _executeFetch(request);
     }
@@ -162,7 +166,9 @@ class ArtworkProvider extends ChangeNotifier {
               Platform.isIOS ||
               Platform.environment.containsKey('FLUTTER_TEST'));
       if (!isMobile) {
-        _putInCache(request.key, null);
+        if (!_isDisposed) {
+          _putInCache(request.key, null);
+        }
         return;
       }
 
@@ -170,18 +176,11 @@ class ArtworkProvider extends ChangeNotifier {
           ? ArtworkFormat.PNG
           : ArtworkFormat.JPEG;
 
-      int size;
-      switch (request.quality) {
-        case NixArtworkQuality.high:
-          size = 500;
-          break;
-        case NixArtworkQuality.medium:
-          size = 250;
-          break;
-        case NixArtworkQuality.low:
-          size = 120;
-          break;
-      }
+      final int size = switch (request.quality) {
+        NixArtworkQuality.high => 500,
+        NixArtworkQuality.medium => 250,
+        NixArtworkQuality.low => 120,
+      };
 
       final bytes = await _audioQuery.queryArtwork(
         request.id,
@@ -190,6 +189,7 @@ class ArtworkProvider extends ChangeNotifier {
         size: size,
       );
 
+      if (_isDisposed) return;
       _putInCache(request.key, bytes);
       final notifier = _notifiers[request.key];
       if (notifier != null) {
@@ -197,6 +197,7 @@ class ArtworkProvider extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Error fetching artwork ${request.id}: $e');
+      if (_isDisposed) return;
       _putInCache(request.key, null);
       final notifier = _notifiers[request.key];
       if (notifier != null) {
@@ -209,14 +210,49 @@ class ArtworkProvider extends ChangeNotifier {
     }
   }
 
+  void _evictKey(String key) {
+    final removed = _cache.remove(key);
+    if (removed != null) {
+      _cachedBytes -= removed.lengthInBytes;
+    }
+    final notifier = _notifiers[key];
+    if (notifier != null && !notifier.hasListeners) {
+      _notifiers.remove(key);
+      notifier.dispose();
+    }
+  }
+
+  void _pruneDetachedNotifiers() {
+    if (_notifiers.length <= _cache.length + 32) return;
+    final keysToRemove = <String>[];
+    _notifiers.forEach((key, notifier) {
+      if (!_cache.containsKey(key) &&
+          !_pendingKeys.contains(key) &&
+          !notifier.hasListeners) {
+        keysToRemove.add(key);
+      }
+    });
+    for (final key in keysToRemove) {
+      _notifiers.remove(key)?.dispose();
+    }
+  }
+
   void _putInCache(String key, Uint8List? bytes) {
     if (_cache.containsKey(key)) {
-      _cache.remove(key);
-    } else if (_cache.length >= _maxCacheSize) {
-      final oldestKey = _cache.keys.first;
-      _cache.remove(oldestKey);
+      final previous = _cache.remove(key);
+      if (previous != null) {
+        _cachedBytes -= previous.lengthInBytes;
+      }
+    }
+    final incomingBytes = bytes?.lengthInBytes ?? 0;
+    while (_cache.isNotEmpty &&
+        (_cache.length >= _maxCacheSize ||
+            _cachedBytes + incomingBytes > _maxCacheBytes)) {
+      _evictKey(_cache.keys.first);
     }
     _cache[key] = bytes;
+    _cachedBytes += incomingBytes;
+    _pruneDetachedNotifiers();
   }
 
   String _generateKey(int id, ArtworkType type, NixArtworkQuality quality) {
@@ -226,20 +262,30 @@ class ArtworkProvider extends ChangeNotifier {
   /// Clears in-memory artwork cache, resets queue, and notifies active listeners.
   void clearCache() {
     _cache.clear();
+    _cachedBytes = 0;
     _queue.clear();
     _pendingKeys.clear();
-    for (final notifier in _notifiers.values) {
-      notifier.value = null;
+    for (final key in _notifiers.keys.toList()) {
+      final notifier = _notifiers[key]!;
+      if (!notifier.hasListeners) {
+        _notifiers.remove(key);
+        notifier.dispose();
+      } else {
+        notifier.value = null;
+      }
     }
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
     for (final notifier in _notifiers.values) {
       notifier.dispose();
     }
     _notifiers.clear();
+    _cache.clear();
+    _cachedBytes = 0;
     _queue.clear();
     _pendingKeys.clear();
     super.dispose();

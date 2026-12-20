@@ -110,14 +110,10 @@ abstract final class NixSprings {
     snapToEnd: true,
   );
 
-  /// Dynamic physics spring for album artwork expand/collapse morphing.
-  static final SpringMotion artworkMorph = SpringMotion(
-    SpringDescription.withDampingRatio(
-      ratio: 0.75,
-      stiffness: 480.0,
-      mass: 0.9,
-    ),
-    snapToEnd: true,
+  /// Dynamic physics spring for album artwork / CD jewel-case split morphing.
+  static const CupertinoMotion artworkMorph = CupertinoMotion(
+    duration: Duration(milliseconds: 680),
+    bounce: 0.12,
   );
 
   // --- Lyrics & Sheet Motion Tokens ---

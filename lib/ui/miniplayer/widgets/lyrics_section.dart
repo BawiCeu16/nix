@@ -77,6 +77,7 @@ class _LyricsSectionState extends State<LyricsSection>
 
   double _lastViewportHeight = 0.0;
   double _lastViewportWidth = 0.0;
+  double _lastCenterPad = 0.0;
   bool _metricsDirty = true;
   bool _measureScheduled = false;
   bool _needsInitialJump = true;
@@ -206,6 +207,7 @@ class _LyricsSectionState extends State<LyricsSection>
     _lineKeys = List<GlobalKey>.generate(count, (_) => GlobalKey());
     _lineCenters = const [];
     _lineBottoms = const [];
+    _lastCenterPad = 0.0;
     _metricsDirty = true;
     _needsInitialJump = true;
   }
@@ -219,10 +221,11 @@ class _LyricsSectionState extends State<LyricsSection>
       final bool measured = _measureAllLineMetrics();
       if (!measured) return;
 
-      final int targetIdx = _pendingAnimateToIndex ??
-          (_lyricsProvider?.currentIndex ?? -1);
-      final int safeTarget =
-          targetIdx < 0 ? 0 : targetIdx.clamp(0, _lineKeys.length - 1);
+      final int targetIdx =
+          _pendingAnimateToIndex ?? (_lyricsProvider?.currentIndex ?? -1);
+      final int safeTarget = targetIdx < 0
+          ? 0
+          : targetIdx.clamp(0, _lineKeys.length - 1);
 
       if (_needsInitialJump) {
         _needsInitialJump = false;
@@ -279,8 +282,10 @@ class _LyricsSectionState extends State<LyricsSection>
 
   double _targetScrollOffsetForLine(int index) {
     if (!_scrollController.hasClients || _lineCenters.isEmpty) return 0.0;
-    final int safeIndex =
-        (index < 0 ? 0 : index).clamp(0, _lineCenters.length - 1);
+    final int safeIndex = (index < 0 ? 0 : index).clamp(
+      0,
+      _lineCenters.length - 1,
+    );
     final double vh = _lastViewportHeight > 0.0
         ? _lastViewportHeight
         : _scrollController.position.viewportDimension;
@@ -354,7 +359,10 @@ class _LyricsSectionState extends State<LyricsSection>
   }
 
   void _onWaveTick(Duration elapsed) {
-    final int stepUs = math.max(0, (elapsed - _lastTickerElapsed).inMicroseconds);
+    final int stepUs = math.max(
+      0,
+      (elapsed - _lastTickerElapsed).inMicroseconds,
+    );
     _lastTickerElapsed = elapsed;
     _clockUs += stepUs;
 
@@ -363,8 +371,9 @@ class _LyricsSectionState extends State<LyricsSection>
       return;
     }
 
-    final double currentOffset =
-        _scrollController.hasClients ? _scrollController.offset : _scrollMotion.value;
+    final double currentOffset = _scrollController.hasClients
+        ? _scrollController.offset
+        : _scrollMotion.value;
     if (_scrollMotion.isAnimating) {
       _lastMotionSampleUs = _clockUs;
     }
@@ -459,8 +468,9 @@ class _LyricsSectionState extends State<LyricsSection>
     if (rank == 0) return 0.0;
 
     final int delayUs = rank * _waterfallStepUs;
-    final double currentOffset =
-        _scrollController.hasClients ? _scrollController.offset : 0.0;
+    final double currentOffset = _scrollController.hasClients
+        ? _scrollController.offset
+        : 0.0;
     final double delayedOffset = _sampleHistoryAt(
       _clockUs - delayUs,
       fallback: currentOffset,
@@ -501,8 +511,10 @@ class _LyricsSectionState extends State<LyricsSection>
     }
 
     final int currentIdx = provider.currentIndex;
-    final int effectiveIdx =
-        (currentIdx < 0 ? 0 : currentIdx).clamp(0, _lineCenters.length - 1);
+    final int effectiveIdx = (currentIdx < 0 ? 0 : currentIdx).clamp(
+      0,
+      _lineCenters.length - 1,
+    );
     final double targetOffset = _targetScrollOffsetForLine(effectiveIdx);
     final double currentOffset = _scrollController.offset;
     final double delta = currentOffset - targetOffset;
@@ -556,7 +568,8 @@ class _LyricsSectionState extends State<LyricsSection>
         _ManualSearchDialogContent(
           initialTitle: track.title,
           initialArtist: track.artist,
-          onSubmit: (title, artist) => _performManualSearch(title, artist, track),
+          onSubmit: (title, artist) =>
+              _performManualSearch(title, artist, track),
         ),
       ],
     );
@@ -592,15 +605,18 @@ class _LyricsSectionState extends State<LyricsSection>
           builder: (dialogContext) {
             final mediaQuery = MediaQuery.of(dialogContext);
             final availableHeight =
-                (mediaQuery.size.height - mediaQuery.viewInsets.bottom)
-                    .clamp(0.0, double.infinity);
-            final isLandscape =
-                mediaQuery.size.width > mediaQuery.size.height;
+                (mediaQuery.size.height - mediaQuery.viewInsets.bottom).clamp(
+                  0.0,
+                  double.infinity,
+                );
+            final isLandscape = mediaQuery.size.width > mediaQuery.size.height;
             final isConstrained = availableHeight < 360.0 || isLandscape;
 
             final double dynamicMax = availableHeight * 0.48;
-            final double minClamped =
-                (availableHeight * 0.25).clamp(36.0, 120.0);
+            final double minClamped = (availableHeight * 0.25).clamp(
+              36.0,
+              120.0,
+            );
             final double listMaxHeight = math.min(
               350.0,
               math.max(minClamped, dynamicMax),
@@ -628,9 +644,14 @@ class _LyricsSectionState extends State<LyricsSection>
                   return NixListItem(
                     backgroundColor: Theme.of(itemContext).colorScheme.surface,
                     contentPadding: isConstrained
-                        ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+                        ? const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          )
                         : const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                     title: Text(
                       trackName,
                       maxLines: 1,
@@ -686,12 +707,28 @@ class _LyricsSectionState extends State<LyricsSection>
 
     final track = widget.track;
     final currentMusic = context.read<CurrentMusicProvider>();
-    final lyricsProvider = context.watch<LyricsProvider>();
+    final lyricsState = context
+        .select<
+          LyricsProvider,
+          ({
+            bool isLoading,
+            List<LyricLine>? syncedLyrics,
+            String? plainLyrics,
+            int currentIndex,
+          })
+        >(
+          (p) => (
+            isLoading: p.isLoading,
+            syncedLyrics: p.syncedLyrics,
+            plainLyrics: p.plainLyrics,
+            currentIndex: p.currentIndex,
+          ),
+        );
 
-    final isLoading = lyricsProvider.isLoading;
-    final syncedLyrics = lyricsProvider.syncedLyrics;
-    final plainLyrics = lyricsProvider.plainLyrics;
-    final currentIndex = lyricsProvider.currentIndex;
+    final isLoading = lyricsState.isLoading;
+    final syncedLyrics = lyricsState.syncedLyrics;
+    final plainLyrics = lyricsState.plainLyrics;
+    final currentIndex = lyricsState.currentIndex;
 
     _ensureLineKeys(syncedLyrics);
 
@@ -699,6 +736,10 @@ class _LyricsSectionState extends State<LyricsSection>
     final portraitLyrics = NowPlayingPhysics.portraitLyricsOffsets(
       maxOffset: widget.maxOffset,
       bottomInset: widget.bottomInset,
+    );
+    final double targetBottom = math.min(
+      math.max(0.0, portraitLyrics.lyricsSectionBottom),
+      math.max(0.0, widget.maxOffset - topPosition - 80.0),
     );
     final double rawBottom = math.max(
       0.0,
@@ -712,242 +753,271 @@ class _LyricsSectionState extends State<LyricsSection>
       rawBottom,
       math.max(0.0, widget.maxOffset - topPosition - 80.0),
     );
+    final double settledPortraitHeight = math.max(
+      80.0,
+      widget.maxOffset - topPosition - targetBottom,
+    );
 
     final List<double> fadeStops = widget.isLandscape
         ? const [0.0, 0.12, 0.88, 1.0]
         : const [0.0, 0.15, 0.85, 1.0];
 
-    final Widget lyricsContent = Opacity(
-      opacity: (widget.lyricsAnim.value * widget.data.opacity).clamp(0.0, 1.0),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24.0),
-        ),
-        child: Stack(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(24.0),
-              child: ShaderMask(
-                shaderCallback: (Rect rect) {
-                  return LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: const [
-                      Colors.transparent,
-                      Colors.black,
-                      Colors.black,
-                      Colors.transparent,
-                    ],
-                    stops: fadeStops,
-                  ).createShader(rect);
-                },
-                blendMode: BlendMode.dstIn,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                  child: Center(
-                    child: isLoading
-                        ? const LoadingIndicatorM3E()
-                        : syncedLyrics != null
-                        ? LayoutBuilder(
-                            builder: (context, constraints) {
-                              final double vh = constraints.hasBoundedHeight
-                                  ? constraints.maxHeight
-                                  : 360.0;
-                              final double vw = constraints.hasBoundedWidth
-                                  ? constraints.maxWidth
-                                  : 320.0;
-                              final bool sizeChanged =
-                                  (vh - _lastViewportHeight).abs() > 0.5 ||
-                                  (vw - _lastViewportWidth).abs() > 0.5;
-                              _lastViewportHeight = vh;
-                              _lastViewportWidth = vw;
-                              if (sizeChanged || _metricsDirty || _needsInitialJump) {
-                                _metricsDirty = true;
-                                _schedulePostLayoutMeasure();
-                              }
+    final double fadeOpacity = (widget.lyricsAnim.value * widget.data.opacity)
+        .clamp(0.0, 1.0);
+    final Color maskMidColor = fadeOpacity >= 0.999
+        ? Colors.black
+        : Colors.black.withValues(alpha: fadeOpacity);
 
-                              final double centerPad = math.max(
-                                32.0,
-                                vh * 0.5,
-                              );
+    final Widget innerBody = isLoading
+        ? const LoadingIndicatorM3E()
+        : syncedLyrics != null
+        ? LayoutBuilder(
+            builder: (context, constraints) {
+              final double vh = constraints.hasBoundedHeight
+                  ? constraints.maxHeight
+                  : 360.0;
+              final double vw = constraints.hasBoundedWidth
+                  ? constraints.maxWidth
+                  : 320.0;
+              final double centerPad = math.max(32.0, vh * 0.5);
+              final bool widthChanged = (vw - _lastViewportWidth).abs() > 0.5;
+              final bool heightChanged = (vh - _lastViewportHeight).abs() > 0.5;
 
-                              return NotificationListener<ScrollNotification>(
-                                onNotification: (notification) {
-                                  if (_isProgrammaticJump) return false;
-                                  if (notification is ScrollStartNotification &&
-                                      notification.dragDetails != null) {
-                                    _beginUserScroll();
-                                  } else if (notification
-                                      is UserScrollNotification) {
-                                    _scrollResumeTimer?.cancel();
-                                    if (notification.direction !=
-                                        ScrollDirection.idle) {
-                                      _beginUserScroll(
-                                        scrollDirection: notification.direction,
-                                      );
-                                    } else if (_userScrolled) {
-                                      _updatePlayerAboveState();
-                                      _scrollResumeTimer = Timer(
-                                        const Duration(seconds: 5),
-                                        () {
-                                          if (mounted && _userScrolled) {
-                                            _scrollToCurrentTrack();
-                                          }
-                                        },
-                                      );
-                                    }
-                                  } else if ((notification
-                                              is ScrollUpdateNotification ||
-                                          notification
-                                              is ScrollEndNotification) &&
-                                      _userScrolled) {
-                                    _updatePlayerAboveState();
-                                  }
-                                  return false;
-                                },
-                                child: SingleChildScrollView(
-                                  controller: _scrollController,
-                                  physics: const NixSpringScrollPhysics(
-                                    springMotion: NixSprings.lyricsScroll,
-                                  ),
-                                  child: Padding(
-                                    key: _contentColumnKey,
-                                    padding: EdgeInsets.symmetric(
-                                      vertical: centerPad,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        for (
-                                          int index = 0;
-                                          index < syncedLyrics.length;
-                                          index++
-                                        )
-                                          _SyncedLyricLineItem(
-                                            key: _lineKeys[index],
-                                            text: syncedLyrics[index].text,
-                                            isCurrent: index == currentIndex,
-                                            isPast: currentIndex >= 0 &&
-                                                index < currentIndex,
-                                            isLandscape: widget.isLandscape,
-                                            waveNotifier: _waveNotifier,
-                                            waveOffsetGetter: () =>
-                                                _waveOffsetForLine(index),
-                                            onTap: () {
-                                              _scrollResumeTimer?.cancel();
-                                              setState(
-                                                () => _userScrolled = false,
-                                              );
-                                              currentMusic.seek(
-                                                syncedLyrics[index].time,
-                                              );
-                                              _animateToLineCentered(index);
-                                            },
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          )
-                        : SingleChildScrollView(
-                            physics: const NixSpringScrollPhysics(),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 50.0,
-                              horizontal: 8.0,
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  plainLyrics ??
-                                      "Lyrics not found for\n${track?.title ?? 'this track'}",
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: widget.isLandscape ? 17.0 : 18.0,
-                                    height: 1.7,
-                                    fontWeight: FontWeight.w500,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: 0.8),
-                                  ),
-                                ),
-                                const SizedBox(height: 24),
-                                ExpressiveButton(
-                                  onPressed: () => _showManualSearchDialog(
-                                    context,
-                                    track,
-                                  ),
-                                  child: const Text('Find Manually'),
-                                ),
-                              ],
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            ),
-            if (syncedLyrics != null)
-              Positioned(
-                bottom: 20,
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  ignoring: !_userScrolled,
-                  child: Center(
-                    child: SingleMotionBuilder(
-                      value: _userScrolled ? 1.0 : 0.0,
-                      motion: NixSprings.lyricsLineHighlight,
-                      builder: (context, progress, child) {
-                        final double opacity = progress.clamp(0.0, 1.0);
-                        final double slideY = (1.0 - progress) * 44.0;
-                        return Opacity(
-                          opacity: opacity,
-                          child: Transform.translate(
-                            offset: Offset(0, slideY),
-                            child: child,
-                          ),
+              if (!widthChanged &&
+                  heightChanged &&
+                  !_metricsDirty &&
+                  _lineCenters.length == syncedLyrics.length &&
+                  _lineBottoms.length == syncedLyrics.length &&
+                  _lastCenterPad > 0.0) {
+                final double padDelta = centerPad - _lastCenterPad;
+                if (padDelta.abs() > 0.05) {
+                  for (int i = 0; i < _lineCenters.length; i++) {
+                    _lineCenters[i] += padDelta;
+                    _lineBottoms[i] += padDelta;
+                  }
+                }
+              } else if (widthChanged) {
+                _metricsDirty = true;
+              }
+
+              _lastViewportHeight = vh;
+              _lastViewportWidth = vw;
+              _lastCenterPad = centerPad;
+
+              if (_metricsDirty || _needsInitialJump) {
+                _schedulePostLayoutMeasure();
+              } else if (heightChanged && !_userScrolled) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && !_userScrolled && !_metricsDirty) {
+                    _jumpToLineCentered(_lyricsProvider?.currentIndex ?? 0);
+                  }
+                });
+              }
+
+              return RepaintBoundary(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (_isProgrammaticJump) return false;
+                    if (notification is ScrollStartNotification &&
+                        notification.dragDetails != null) {
+                      _beginUserScroll();
+                    } else if (notification is UserScrollNotification) {
+                      _scrollResumeTimer?.cancel();
+                      if (notification.direction != ScrollDirection.idle) {
+                        _beginUserScroll(
+                          scrollDirection: notification.direction,
                         );
-                      },
-                      child: NixIconButton(
-                        onPressed: _scrollToCurrentTrack,
-                        icon: SingleMotionBuilder(
-                          value: _isPlayerAbove ? 1.0 : 0.0,
-                          motion: NixSprings.choiceChip,
-                          builder: (context, t, _) {
-                            final bool showUp = t >= 0.5;
-                            final double progress = t.clamp(0.0, 1.0);
-                            final double angle =
-                                showUp ? math.pi * (1.0 - t) : -math.pi * t;
-                            final double scale =
-                                1.0 - 0.12 * (1.0 - (2.0 * progress - 1.0).abs());
-                            return Transform.rotate(
-                              angle: angle,
-                              child: Transform.scale(
-                                scale: scale,
-                                child: Icon(
-                                  showUp
-                                      ? FlutterRemix.arrow_up_line
-                                      : FlutterRemix.arrow_down_line,
-                                ),
-                              ),
-                            );
+                      } else if (_userScrolled) {
+                        _updatePlayerAboveState();
+                        _scrollResumeTimer = Timer(
+                          const Duration(seconds: 5),
+                          () {
+                            if (mounted && _userScrolled) {
+                              _scrollToCurrentTrack();
+                            }
                           },
-                        ),
-                        tooltip: 'Scroll to playing',
-                        size: 52,
+                        );
+                      }
+                    } else if ((notification is ScrollUpdateNotification ||
+                            notification is ScrollEndNotification) &&
+                        _userScrolled) {
+                      _updatePlayerAboveState();
+                    }
+                    return false;
+                  },
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    physics: const NixSpringScrollPhysics(
+                      springMotion: NixSprings.lyricsScroll,
+                    ),
+                    child: Padding(
+                      key: _contentColumnKey,
+                      padding: EdgeInsets.symmetric(vertical: centerPad),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (
+                            int index = 0;
+                            index < syncedLyrics.length;
+                            index++
+                          )
+                            _SyncedLyricLineItem(
+                              key: _lineKeys[index],
+                              text: syncedLyrics[index].text,
+                              isCurrent: index == currentIndex,
+                              isPast: currentIndex >= 0 && index < currentIndex,
+                              isLandscape: widget.isLandscape,
+                              waveNotifier: _waveNotifier,
+                              waveOffsetGetter: () => _waveOffsetForLine(index),
+                              onTap: () {
+                                _scrollResumeTimer?.cancel();
+                                setState(() => _userScrolled = false);
+                                currentMusic.seek(syncedLyrics[index].time);
+                                _animateToLineCentered(index);
+                              },
+                            ),
+                        ],
                       ),
                     ),
                   ),
                 ),
+              );
+            },
+          )
+        : SingleChildScrollView(
+            physics: const NixSpringScrollPhysics(),
+            padding: const EdgeInsets.symmetric(
+              vertical: 50.0,
+              horizontal: 8.0,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  plainLyrics ??
+                      "Lyrics not found for\n${track?.title ?? 'this track'}",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: widget.isLandscape ? 17.0 : 18.0,
+                    height: 1.7,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.8),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                ExpressiveButton(
+                  onPressed: () => _showManualSearchDialog(context, track),
+                  child: const Text('Find Manually'),
+                ),
+              ],
+            ),
+          );
+
+    final Widget paddedContent = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10.0),
+      child: Center(child: innerBody),
+    );
+
+    final Widget maskedViewport = ClipRRect(
+      borderRadius: BorderRadius.circular(24.0),
+      child: ShaderMask(
+        shaderCallback: (Rect rect) {
+          return LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.transparent,
+              maskMidColor,
+              maskMidColor,
+              Colors.transparent,
+            ],
+            stops: fadeStops,
+          ).createShader(rect);
+        },
+        blendMode: BlendMode.dstIn,
+        child: widget.isLandscape
+            ? paddedContent
+            : LayoutBuilder(
+                builder: (context, outerConstraints) {
+                  return OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minWidth: outerConstraints.minWidth,
+                    maxWidth: outerConstraints.maxWidth,
+                    minHeight: settledPortraitHeight,
+                    maxHeight: settledPortraitHeight,
+                    child: paddedContent,
+                  );
+                },
               ),
-          ],
-        ),
       ),
+    );
+
+    final Widget lyricsContent = Stack(
+      children: [
+        maskedViewport,
+        if (syncedLyrics != null)
+          Positioned(
+            bottom: 20,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !_userScrolled,
+              child: Center(
+                child: SingleMotionBuilder(
+                  value: _userScrolled ? 1.0 : 0.0,
+                  motion: NixSprings.lyricsLineHighlight,
+                  builder: (context, progress, child) {
+                    final double opacity = (progress * fadeOpacity).clamp(
+                      0.0,
+                      1.0,
+                    );
+                    if (opacity <= 0.001) return const SizedBox.shrink();
+                    final double slideY = (1.0 - progress) * 44.0;
+                    return Opacity(
+                      opacity: opacity >= 0.999 ? 1.0 : opacity,
+                      child: Transform.translate(
+                        offset: Offset(0, slideY),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: NixIconButton(
+                    onPressed: _scrollToCurrentTrack,
+                    icon: SingleMotionBuilder(
+                      value: _isPlayerAbove ? 1.0 : 0.0,
+                      motion: NixSprings.choiceChip,
+                      builder: (context, t, _) {
+                        final bool showUp = t >= 0.5;
+                        final double progress = t.clamp(0.0, 1.0);
+                        final double angle = showUp
+                            ? math.pi * (1.0 - t)
+                            : -math.pi * t;
+                        final double scale =
+                            1.0 - 0.12 * (1.0 - (2.0 * progress - 1.0).abs());
+                        return Transform.rotate(
+                          angle: angle,
+                          child: Transform.scale(
+                            scale: scale,
+                            child: Icon(
+                              showUp
+                                  ? FlutterRemix.arrow_up_line
+                                  : FlutterRemix.arrow_down_line,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    tooltip: 'Scroll to playing',
+                    size: 52,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
 
     if (widget.isLandscape) {
@@ -964,7 +1034,7 @@ class _LyricsSectionState extends State<LyricsSection>
   }
 }
 
-class _SyncedLyricLineItem extends StatelessWidget {
+class _SyncedLyricLineItem extends StatefulWidget {
   final String text;
   final bool isCurrent;
   final bool isPast;
@@ -985,56 +1055,91 @@ class _SyncedLyricLineItem extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  State<_SyncedLyricLineItem> createState() => _SyncedLyricLineItemState();
+}
+
+class _SyncedLyricLineItemState extends State<_SyncedLyricLineItem>
+    with SingleTickerProviderStateMixin {
+  BoundedSingleMotionController? _highlightController;
+
+  @override
+  void didUpdateWidget(covariant _SyncedLyricLineItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isCurrent != oldWidget.isCurrent) {
+      final controller = _highlightController ??= BoundedSingleMotionController(
+        vsync: this,
+        motion: NixSprings.lyricsLineHighlight,
+        initialValue: oldWidget.isCurrent ? 1.0 : 0.0,
+        lowerBound: 0.0,
+        upperBound: 1.0,
+      );
+      controller.animateTo(widget.isCurrent ? 1.0 : 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _highlightController?.dispose();
+    super.dispose();
+  }
+
+  Widget _buildStyledLine(BuildContext context, double activeT) {
     final colorScheme = Theme.of(context).colorScheme;
-    final double baseFontSize = isLandscape ? 20.0 : 22.0;
+    final double baseFontSize = widget.isLandscape ? 20.0 : 22.0;
+    final double clampedT = activeT.clamp(0.0, 1.0);
+    final double scale = lerpDouble(0.94, 1.06, activeT)!;
+    final double baseAlpha = widget.isPast ? 0.40 : 0.56;
+    final double textAlpha = lerpDouble(baseAlpha, 1.0, clampedT)!;
+    final Color color = Color.lerp(
+      colorScheme.onSurface.withValues(alpha: textAlpha),
+      colorScheme.primary,
+      clampedT,
+    )!;
+
+    return Transform.scale(
+      scale: scale,
+      alignment: Alignment.center,
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          widget.text,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: baseFontSize,
+            height: 1.48,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _highlightController;
+    final Widget lineBody = controller == null
+        ? _buildStyledLine(context, widget.isCurrent ? 1.0 : 0.0)
+        : AnimatedBuilder(
+            animation: controller,
+            builder: (context, _) =>
+                _buildStyledLine(context, controller.value),
+          );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 7.0),
       child: AnimatedBuilder(
-        animation: waveNotifier,
+        animation: widget.waveNotifier,
         builder: (context, child) {
           return Transform.translate(
-            offset: Offset(0, waveOffsetGetter()),
+            offset: Offset(0, widget.waveOffsetGetter()),
             child: child,
           );
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: SingleMotionBuilder(
-            value: isCurrent ? 1.0 : 0.0,
-            motion: NixSprings.lyricsLineHighlight,
-            builder: (context, activeT, _) {
-              final double clampedT = activeT.clamp(0.0, 1.0);
-              final double scale = lerpDouble(0.94, 1.06, activeT)!;
-              final double baseAlpha = isPast ? 0.40 : 0.56;
-              final double textAlpha = lerpDouble(baseAlpha, 1.0, clampedT)!;
-              final Color color = Color.lerp(
-                colorScheme.onSurface.withValues(alpha: textAlpha),
-                colorScheme.primary,
-                clampedT,
-              )!;
-
-              return Transform.scale(
-                scale: scale,
-                alignment: Alignment.center,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Text(
-                    text,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: baseFontSize,
-                      height: 1.48,
-                      fontWeight: FontWeight.w700,
-                      color: color,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
+          onTap: widget.onTap,
+          child: lineBody,
         ),
       ),
     );

@@ -72,19 +72,11 @@ class NixBottomSpacer extends StatelessWidget {
       (provider) => provider.showMiniPlayer,
     );
 
-    // OPTIMIZATION: Subscribe specifically to bottom viewInsets to avoid rebuilding
-    // when unrelated MediaQuery metrics change.
-    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
-
-    // Total height calculation:
-    // NavigationScreen already restricts height by (NavBar + Safe Area).
-    // We only need to clear the MiniPlayer (82px) if visible, or a 10px cushion.
-    // 25px for extra above the MiniPlayer + 10px for cushion (or none showing MiniPlayer padding).
-    final double targetHeight =
-        (showMiniPlayer ? (NixConstants.kMiniPlayerHeight + 25.0) : 10.0) +
-        viewInsets +
-        NixConstants.kBottomPadding +
-        extraPadding;
+    final double targetHeight = _computeHeight(
+      context,
+      showMiniPlayer: showMiniPlayer,
+      extraPadding: extraPadding,
+    );
 
     // Select Nix-styled motion curve and duration tailored for appearing vs dismissing:
     // - Appearing: expressiveDecelerated gives a quick responsive entrance with a soft landing.
@@ -120,9 +112,33 @@ class NixBottomSpacer extends StatelessWidget {
     double extraPadding = 0.0,
   }) {
     final showMiniPlayer = context.read<CurrentMusicProvider>().showMiniPlayer;
-    final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
+    return _computeHeight(
+      context,
+      showMiniPlayer: showMiniPlayer,
+      extraPadding: extraPadding,
+    );
+  }
 
-    return (showMiniPlayer ? (NixConstants.kMiniPlayerHeight + 25.0) : 10.0) +
+  static double _computeHeight(
+    BuildContext context, {
+    required bool showMiniPlayer,
+    double extraPadding = 0.0,
+  }) {
+    final double viewInsets = MediaQuery.viewInsetsOf(context).bottom;
+    final Size screenSize = MediaQuery.sizeOf(context);
+    final bool isLandscape = screenSize.width > screenSize.height;
+    // In Portrait, NavigationScreen shrinks tab height by (NavBar + bottom inset).
+    // In Landscape there is no bottom NavigationBar, so pages extend to screen bottom
+    // while NowPlaying shifts up by MediaQuery.padding.bottom; include it here.
+    final double landscapeBottomSafe = isLandscape
+        ? MediaQuery.paddingOf(context).bottom
+        : 0.0;
+    final double miniPlayerClearance = showMiniPlayer
+        ? (NixConstants.kMiniPlayerHeight + (isLandscape ? 28.0 : 25.0))
+        : (isLandscape ? 16.0 : 10.0);
+
+    return miniPlayerClearance +
+        landscapeBottomSafe +
         viewInsets +
         NixConstants.kBottomPadding +
         extraPadding;

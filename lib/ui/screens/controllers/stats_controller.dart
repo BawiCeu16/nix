@@ -7,6 +7,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:on_audio_query_forked/on_audio_query.dart';
 import 'package:provider/provider.dart';
 import 'package:nix/core/hive_keys.dart';
+import 'package:nix/services/background_worker.dart';
 import 'package:nix/models/music/track.dart';
 import 'package:nix/models/music/playlist.dart';
 import 'package:nix/providers/music_provider.dart';
@@ -138,9 +139,6 @@ class StatsController extends ChangeNotifier {
     final music = musicProvider ?? _musicProvider;
     if (music == null) return;
 
-    final allTracks = music.tracks;
-    final trackMap = {for (final t in allTracks) t.id: t};
-
     // 1. Play Counts
     final Map<int, int> playCounts = {};
     if (Hive.isBoxOpen(HiveKeys.playCountsBox)) {
@@ -183,7 +181,7 @@ class StatsController extends ChangeNotifier {
     int totalMsListened = 0;
 
     playCounts.forEach((trackId, count) {
-      final track = trackMap[trackId];
+      final track = music.getTrackById(trackId);
       if (track != null) {
         sumPlays += count;
 
@@ -236,7 +234,7 @@ class StatsController extends ChangeNotifier {
     // --- Process History ---
     final List<HistoryStat> historyList = [];
     historyTimestamps.forEach((trackId, ts) {
-      final track = trackMap[trackId];
+      final track = music.getTrackById(trackId);
       if (track != null) {
         historyList.add(
           HistoryStat(
@@ -412,20 +410,21 @@ class StatsController extends ChangeNotifier {
       final bytes = await audioQuery.queryArtwork(
         trackId,
         ArtworkType.AUDIO,
-        size: 100,
+        size: 64,
       );
 
       if (bytes != null && bytes.isNotEmpty) {
-        final scheme = await ColorScheme.fromImageProvider(
-          provider: MemoryImage(bytes),
+        final seedArgb = await BackgroundWorker.extractSeedArgbFromEncodedBytes(
+          bytes,
         );
-        final extractedColor = scheme.primary;
+        if (seedArgb == null) return;
+        final extractedColor = Color(seedArgb);
         _artistColorCache[trackId] = extractedColor;
 
         if (Hive.isBoxOpen(HiveKeys.colorCacheBox)) {
           await Hive.box<int>(
             HiveKeys.colorCacheBox,
-          ).put(trackId, extractedColor.toARGB32());
+          ).put(trackId, seedArgb);
         }
         notifyListeners();
       }
@@ -437,14 +436,7 @@ class StatsController extends ChangeNotifier {
   }
 
   int? getFirstTrackIdForArtist(String artistName) {
-    final tracks = _musicProvider?.tracks;
-    if (tracks == null) return null;
-    for (final t in tracks) {
-      if (t.artist.trim().toLowerCase() == artistName.trim().toLowerCase()) {
-        return t.id;
-      }
-    }
-    return null;
+    return _musicProvider?.getFirstTrackIdForArtist(artistName);
   }
 
   void openArtistDetails(BuildContext context, String artistName) {

@@ -90,123 +90,148 @@ class _StatsPageState extends State<StatsPage> {
                   final music = context.read<MusicProvider>();
                   _controller.calculateStats(music);
                 },
-                child: ListView(
+                child: CustomScrollView(
                   scrollCacheExtent: const .pixels(600.0),
-                  padding: padding,
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              children: [
-                // ── Overview Section ──
-                const NixSectionHeader(title: 'Overview', topPadding: 4),
-
-                // ── Top 5 Artist Distribution Card ──
-                if (_controller.topArtists.isNotEmpty) ...[
-                  _ArtistDistributionCard(
-                    top5: _controller.topArtists.take(5).toList(),
-                    controller: _controller,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
                   ),
-                  const SizedBox(height: 10),
-                ],
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        padding.left,
+                        padding.top,
+                        padding.right,
+                        0,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // ── Overview Section ──
+                            const NixSectionHeader(
+                              title: 'Overview',
+                              topPadding: 4,
+                            ),
 
-                // ── Hero Highlight Card (Top Song) ──
-                if (topSongStat != null) ...[
-                  _buildHeroHighlightCard(context, topSongStat),
-                  const SizedBox(height: 10),
-                ],
+                            // ── Top 5 Artist Distribution Card ──
+                            if (_controller.topArtists.isNotEmpty) ...[
+                              _ArtistDistributionCard(
+                                top5: _controller.topArtists.take(5).toList(),
+                                controller: _controller,
+                              ),
+                              const SizedBox(height: 10),
+                            ],
 
-                // ── Bento Metrics Grid ──
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildBentoCard(
-                        context,
-                        title: 'Listen Time',
-                        value: StatsController.formatDuration(
-                          _controller.totalListeningTime,
+                            // ── Hero Highlight Card (Top Song) ──
+                            if (topSongStat != null) ...[
+                              _buildHeroHighlightCard(context, topSongStat),
+                              const SizedBox(height: 10),
+                            ],
+
+                            // ── Bento Metrics Grid ──
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildBentoCard(
+                                    context,
+                                    title: 'Listen Time',
+                                    value: StatsController.formatDuration(
+                                      _controller.totalListeningTime,
+                                    ),
+                                    icon: FlutterRemix.time_fill,
+                                    accentColor: colorScheme.primary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _buildBentoCard(
+                                    context,
+                                    title: 'Total Plays',
+                                    value: '${_controller.totalPlayCount}',
+                                    icon: FlutterRemix.play_circle_fill,
+                                    accentColor: colorScheme.secondary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _buildBentoCard(
+                                    context,
+                                    title: 'Artists',
+                                    value: '${_controller.uniqueArtistsCount}',
+                                    icon: FlutterRemix.user_star_fill,
+                                    accentColor: colorScheme.tertiary,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 20),
+
+                            // ── Insights Section ──
+                            const NixSectionHeader(
+                              title: 'Insights',
+                              topPadding: 0,
+                            ),
+
+                            // ── Nix Choice Chips Tab Selector ──
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: NixChoiceChip<int>(
+                                    label: 'Top Songs',
+                                    value: 0,
+                                    groupValue: _controller.selectedTabIndex,
+                                    isFirst: true,
+                                    onChanged: _controller.setTabIndex,
+                                  ),
+                                ),
+                                const SizedBox(width: 2.5),
+                                Expanded(
+                                  child: NixChoiceChip<int>(
+                                    label: 'Top Artists',
+                                    value: 1,
+                                    groupValue: _controller.selectedTabIndex,
+                                    onChanged: _controller.setTabIndex,
+                                  ),
+                                ),
+                                const SizedBox(width: 2.5),
+                                Expanded(
+                                  child: NixChoiceChip<int>(
+                                    label: 'History',
+                                    value: 2,
+                                    groupValue: _controller.selectedTabIndex,
+                                    isLast: true,
+                                    onChanged: _controller.setTabIndex,
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 8),
+                          ],
                         ),
-                        icon: FlutterRemix.time_fill,
-                        accentColor: colorScheme.primary,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildBentoCard(
-                        context,
-                        title: 'Total Plays',
-                        value: '${_controller.totalPlayCount}',
-                        icon: FlutterRemix.play_circle_fill,
-                        accentColor: colorScheme.secondary,
+
+                    // ── Tab Content Sliver (Virtualized) ──
+                    SliverPadding(
+                      padding: EdgeInsets.only(
+                        left: padding.left,
+                        right: padding.right,
                       ),
+                      sliver: _controller.selectedTabIndex == 0
+                          ? _buildTopSongsSliver(context)
+                          : _controller.selectedTabIndex == 1
+                          ? _buildTopArtistsSliver(context)
+                          : _buildHistorySliver(context),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildBentoCard(
-                        context,
-                        title: 'Artists',
-                        value: '${_controller.uniqueArtistsCount}',
-                        icon: FlutterRemix.user_star_fill,
-                        accentColor: colorScheme.tertiary,
-                      ),
+
+                    SliverPadding(
+                      padding: EdgeInsets.only(bottom: padding.bottom),
+                      sliver: const NixBottomSpacer.sliver(),
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 20),
-
-                // ── Insights Section ──
-                const NixSectionHeader(title: 'Insights', topPadding: 0),
-
-                // ── Nix Choice Chips Tab Selector ──
-                Row(
-                  children: [
-                    Expanded(
-                      child: NixChoiceChip<int>(
-                        label: 'Top Songs',
-                        value: 0,
-                        groupValue: _controller.selectedTabIndex,
-                        isFirst: true,
-                        onChanged: _controller.setTabIndex,
-                      ),
-                    ),
-                    const SizedBox(width: 2.5),
-                    Expanded(
-                      child: NixChoiceChip<int>(
-                        label: 'Top Artists',
-                        value: 1,
-                        groupValue: _controller.selectedTabIndex,
-                        onChanged: _controller.setTabIndex,
-                      ),
-                    ),
-                    const SizedBox(width: 2.5),
-                    Expanded(
-                      child: NixChoiceChip<int>(
-                        label: 'History',
-                        value: 2,
-                        groupValue: _controller.selectedTabIndex,
-                        isLast: true,
-                        onChanged: _controller.setTabIndex,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 8),
-
-                // ── Tab Content Lists ──
-                AnimatedSwitcher(
-                  duration: NixDurations.fast,
-                  switchInCurve: NixCurves.expressiveDecelerated,
-                  child: _controller.selectedTabIndex == 0
-                      ? _buildTopSongsList(context)
-                      : _controller.selectedTabIndex == 1
-                      ? _buildTopArtistsList(context)
-                      : _buildHistoryList(context),
-                ),
-
-                const NixBottomSpacer(),
-              ],
-            ),
           ),
         ),
         ),
@@ -397,7 +422,7 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Widget _buildTopSongsList(BuildContext context) {
+  Widget _buildTopSongsSliver(BuildContext context) {
     final songs = _controller.sortedTopSongs;
     final colorScheme = Theme.of(context).colorScheme;
     final maxPlays = _controller.topSongs.isNotEmpty
@@ -405,24 +430,25 @@ class _StatsPageState extends State<StatsPage> {
         : 1;
 
     if (songs.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: NixEmptyState(
-          icon: FlutterRemix.music_2_line,
-          title: 'No song plays recorded yet',
-          subtitle: 'Start listening to discover your top songs!',
+      return const SliverToBoxAdapter(
+        key: ValueKey('top_songs_empty'),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: NixEmptyState(
+            icon: FlutterRemix.music_2_line,
+            title: 'No song plays recorded yet',
+            subtitle: 'Start listening to discover your top songs!',
+          ),
         ),
       );
     }
 
-    return NixListView.builder(
+    return NixSliverList.builder(
       key: const ValueKey('top_songs'),
       enableContainer: false,
       padding: EdgeInsets.zero,
       gap: 2.5,
       outerItemRadius: 16.0,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
       itemCount: songs.length,
       itemBuilder: (context, index) {
         final stat = songs[index];
@@ -501,7 +527,7 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Widget _buildTopArtistsList(BuildContext context) {
+  Widget _buildTopArtistsSliver(BuildContext context) {
     final artists = _controller.sortedTopArtists;
     final colorScheme = Theme.of(context).colorScheme;
     final maxPlays = _controller.topArtists.isNotEmpty
@@ -509,24 +535,25 @@ class _StatsPageState extends State<StatsPage> {
         : 1;
 
     if (artists.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: NixEmptyState(
-          icon: FlutterRemix.user_4_line,
-          title: 'No artist stats recorded yet',
-          subtitle: 'Listen to songs to discover your top artists!',
+      return const SliverToBoxAdapter(
+        key: ValueKey('top_artists_empty'),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: NixEmptyState(
+            icon: FlutterRemix.user_4_line,
+            title: 'No artist stats recorded yet',
+            subtitle: 'Listen to songs to discover your top artists!',
+          ),
         ),
       );
     }
 
-    return NixListView.builder(
+    return NixSliverList.builder(
       key: const ValueKey('top_artists'),
       enableContainer: false,
       padding: EdgeInsets.zero,
       gap: 2.5,
       outerItemRadius: 16.0,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
       itemCount: artists.length,
       itemBuilder: (context, index) {
         final artist = artists[index];
@@ -619,29 +646,30 @@ class _StatsPageState extends State<StatsPage> {
     );
   }
 
-  Widget _buildHistoryList(BuildContext context) {
+  Widget _buildHistorySliver(BuildContext context) {
     final history = _controller.sortedPlaybackHistory;
     final colorScheme = Theme.of(context).colorScheme;
 
     if (history.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: NixEmptyState(
-          icon: FlutterRemix.history_line,
-          title: 'No playback history recorded yet',
-          subtitle: 'Played songs will appear here.',
+      return const SliverToBoxAdapter(
+        key: ValueKey('history_empty'),
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: NixEmptyState(
+            icon: FlutterRemix.history_line,
+            title: 'No playback history recorded yet',
+            subtitle: 'Played songs will appear here.',
+          ),
         ),
       );
     }
 
-    return NixListView.builder(
+    return NixSliverList.builder(
       key: const ValueKey('history'),
       enableContainer: false,
       padding: EdgeInsets.zero,
       gap: 2.5,
       outerItemRadius: 16.0,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
       itemCount: history.length,
       itemBuilder: (context, index) {
         final item = history[index];
