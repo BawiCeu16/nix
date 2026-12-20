@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:nix/providers/settings_provider.dart';
 import 'package:nix/providers/will_pop_provider.dart';
 import 'package:nix/providers/current_music_provider.dart';
+import 'package:nix/services/app_update_controller.dart';
+import 'package:nix/services/app_update_service.dart';
 import 'package:nix/ui/miniplayer/now_playing.dart';
 import 'package:nix/ui/miniplayer/widgets/expressive_miniplayer_shadow.dart';
 import 'package:nix/ui/miniplayer/widgets/miniplayer_presence_transition.dart';
@@ -15,7 +17,18 @@ import 'package:nix/ui/screens/settings/settings_page.dart';
 import 'package:nix/ui/screens/controllers/navigation_controller.dart';
 
 class NavigationScreen extends StatefulWidget {
-  const NavigationScreen({super.key});
+  final AppUpdateService? updateService;
+  final bool checkForUpdatesOnStart;
+  final String? currentVersionOverride;
+  final String? currentBuildNumberOverride;
+
+  const NavigationScreen({
+    super.key,
+    this.updateService,
+    this.checkForUpdatesOnStart = true,
+    this.currentVersionOverride,
+    this.currentBuildNumberOverride,
+  });
 
   @override
   State<NavigationScreen> createState() => _NavigationScreenState();
@@ -24,6 +37,8 @@ class NavigationScreen extends StatefulWidget {
 class _NavigationScreenState extends State<NavigationScreen>
     with SingleTickerProviderStateMixin {
   late final NavigationScreenController _controller;
+  AppUpdateController? _startupUpdateController;
+  bool _startupCheckStarted = false;
 
   static const List<NavigationDestination> _navDestinations = [
     NavigationDestination(
@@ -75,6 +90,35 @@ class _NavigationScreenState extends State<NavigationScreen>
   void initState() {
     super.initState();
     _controller = NavigationScreenController()..init(this, context);
+    if (widget.checkForUpdatesOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _runStartupUpdateCheck();
+        }
+      });
+    }
+  }
+
+  Future<void> _runStartupUpdateCheck() async {
+    if (_startupCheckStarted) return;
+    _startupCheckStarted = true;
+
+    final updateController = AppUpdateController(
+      updateService: widget.updateService,
+    );
+    _startupUpdateController = updateController;
+
+    final initialized = await updateController.initPackageInfo(
+      overrideVersion: widget.currentVersionOverride,
+      overrideBuildNumber: widget.currentBuildNumberOverride,
+    );
+    if ((!initialized && widget.updateService == null) || !mounted) return;
+
+    await updateController.checkForUpdate(
+      context,
+      silent: true,
+      showDialogOnUpdate: true,
+    );
   }
 
   @override
@@ -86,6 +130,7 @@ class _NavigationScreenState extends State<NavigationScreen>
 
   @override
   void dispose() {
+    _startupUpdateController?.dispose();
     _controller.disposeController();
     _controller.dispose();
     super.dispose();

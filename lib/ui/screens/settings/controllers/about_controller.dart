@@ -1,20 +1,81 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_remix/flutter_remix.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nix/providers/settings_provider.dart';
+import 'package:nix/services/app_update_controller.dart';
+import 'package:nix/services/app_update_service.dart';
+import 'package:nix/services/snackbar_service.dart';
 import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
-import 'package:nix/services/snackbar_service.dart';
+import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AboutPageController extends ChangeNotifier {
-  String version = '1.0.0';
+  final AppUpdateController updateController;
+  bool _disposed = false;
 
-  Future<void> initPackageInfo() async {
-    final info = await PackageInfo.fromPlatform();
-    version = info.version;
-    notifyListeners();
+  AboutPageController({AppUpdateService? updateService})
+      : updateController = AppUpdateController(updateService: updateService) {
+    updateController.addListener(_onUpdateStateChanged);
+  }
+
+  void _onUpdateStateChanged() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  String get version => updateController.version;
+  String? get buildNumber => updateController.buildNumber;
+  bool get isCheckingForUpdate => updateController.isCheckingForUpdate;
+  bool get isDownloadingUpdate => updateController.isDownloadingUpdate;
+  double? get downloadProgress => updateController.downloadProgress;
+  int get downloadedBytes => updateController.downloadedBytes;
+  int? get totalBytes => updateController.totalBytes;
+  AppUpdateCheckResult? get updateResult => updateController.updateResult;
+  String? get downloadedApkPath => updateController.downloadedApkPath;
+  String? get updateError => updateController.updateError;
+  AppReleaseInfo? get availableUpdate => updateController.availableUpdate;
+  AppReleaseAsset? get recommendedAsset => updateController.recommendedAsset;
+  bool get hasDownloadedApk => updateController.hasDownloadedApk;
+  String get formattedDownloadProgress =>
+      updateController.formattedDownloadProgress;
+
+  Future<void> initPackageInfo({
+    String? overrideVersion,
+    String? overrideBuildNumber,
+  }) async {
+    await updateController.initPackageInfo(
+      overrideVersion: overrideVersion,
+      overrideBuildNumber: overrideBuildNumber,
+    );
+  }
+
+  Future<void> checkForUpdate(
+    BuildContext context, {
+    bool showDialogOnUpdate = true,
+  }) async {
+    await updateController.checkForUpdate(
+      context,
+      showDialogOnUpdate: showDialogOnUpdate,
+    );
+  }
+
+  Future<void> openUpdateOnWeb(BuildContext context) async {
+    await updateController.openUpdateOnWeb(context);
+  }
+
+  Future<void> downloadAndInstallUpdate(BuildContext context) async {
+    await updateController.downloadAndInstallUpdate(context);
+  }
+
+  void cancelDownload() => updateController.cancelDownload();
+
+  Future<void> installDownloadedUpdate(BuildContext context) async {
+    await updateController.installDownloadedUpdate(context);
+  }
+
+  void showUpdateOptionsDialog(BuildContext context) {
+    updateController.showUpdateOptionsDialog(context);
   }
 
   Future<void> launchURL(BuildContext context, String url) async {
@@ -51,5 +112,13 @@ class AboutPageController extends ChangeNotifier {
         ),
       ],
     );
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    updateController.removeListener(_onUpdateStateChanged);
+    updateController.dispose();
+    super.dispose();
   }
 }

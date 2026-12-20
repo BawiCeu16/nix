@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout nix
+        uses: actions/checkout@v4
+        with:
+          path: nix
+
+      - name: Clone nix_design sibling package (MIT public repo)
+        run: git clone --depth=1 --branch main https://github.com/BawiCeu16/nix_design.git packages/nix_design
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: Install nix_design dependencies
+        working-directory: packages/nix_design
+        run: flutter pub get
+
+      - name: Analyze & test nix_design
+        working-directory: packages/nix_design
+        run: |
+          dart analyze
+          flutter test -j 1
+
+      - name: Install nix dependencies
+        working-directory: nix
+        run: flutter pub get
+
+      - name: Analyze nix
+        working-directory: nix
+        run: dart analyze lib/ test/widgets/
+
+      - name: Run widget & smoke tests
+        working-directory: nix
+        run: flutter test -j 1 test/widgets/ test/widget_test.dart
+

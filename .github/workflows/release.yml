@@ -1,0 +1,251 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without leading v (for example 1.0.1 or 1.1.0-beta.1)'
+        required: true
+        type: string
+      build_number:
+        description: 'Optional Android versionCode override (integer)'
+        required: false
+        type: string
+      prerelease:
+        description: 'Mark release as prerelease'
+        required: false
+        default: false
+        type: boolean
+      draft:
+        description: 'Create as draft release before publishing'
+        required: false
+        default: false
+        type: boolean
+      release_notes:
+        description: 'Optional release notes body (supports Update Name/Message/New/Changes/Fixes/Removed)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Verify, Build & Publish Android Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout nix
+        uses: actions/checkout@v4
+        with:
+          path: nix
+          fetch-depth: 0
+
+      - name: Clone nix_design sibling package (MIT public repo)
+        run: git clone --depth=1 --branch main https://github.com/BawiCeu16/nix_design.git packages/nix_design
+
+      - name: Resolve release version metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            RAW_VERSION="${{ github.event.inputs.version }}"
+            RAW_VERSION="${RAW_VERSION#v}"
+            TAG_NAME="v${RAW_VERSION}"
+            BUILD_INPUT="${{ github.event.inputs.build_number }}"
+            PRERELEASE="${{ github.event.inputs.prerelease }}"
+            DRAFT="${{ github.event.inputs.draft }}"
+          else
+            TAG_NAME="${GITHUB_REF_NAME}"
+            RAW_VERSION="${TAG_NAME#v}"
+            BUILD_INPUT=""
+            if [[ "${RAW_VERSION}" == *"-"* ]]; then
+              PRERELEASE="true"
+            else
+              PRERELEASE="false"
+            fi
+            DRAFT="false"
+          fi
+
+          # Split optional +build suffix from semver build-name
+          BUILD_NAME="${RAW_VERSION%%+*}"
+          if [[ "${RAW_VERSION}" == *"+"* ]]; then
+            PLUS_BUILD="${RAW_VERSION#*+}"
+          else
+            PLUS_BUILD=""
+          fi
+
+          # Compute strictly monotonic versionCode when not explicitly specified
+          CORE_VERSION="${BUILD_NAME%%-*}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${CORE_VERSION}"
+          MAJOR="${MAJOR:-1}"
+          MINOR="${MINOR:-0}"
+          PATCH="${PATCH:-0}"
+          if [ -n "${BUILD_INPUT}" ]; then
+            BUILD_NUMBER="${BUILD_INPUT}"
+          elif [ -n "${PLUS_BUILD}" ] && [[ "${PLUS_BUILD}" =~ ^[0-9]+$ ]]; then
+            BUILD_NUMBER="${PLUS_BUILD}"
+          else
+            BUILD_NUMBER=$(( MAJOR * 1000000 + MINOR * 10000 + PATCH * 100 + GITHUB_RUN_NUMBER ))
+          fi
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [[ "${RAW_VERSION}" == *"-"* ]] && [ "${PRERELEASE}" = "false" ]; then
+            PRERELEASE="true"
+          fi
+
+          {
+            echo "tag_name=${TAG_NAME}"
+            echo "version_label=${RAW_VERSION}"
+            echo "build_name=${BUILD_NAME}"
+            echo "build_number=${BUILD_NUMBER}"
+            echo "prerelease=${PRERELEASE}"
+            echo "draft=${DRAFT}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Resolved release: tag=${TAG_NAME}, build_name=${BUILD_NAME}, build_number=${BUILD_NUMBER}, prerelease=${PRERELEASE}, draft=${DRAFT}"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.5'
+          channel: stable
+          cache: true
+
+      - name: Install & test nix_design
+        working-directory: packages/nix_design
+        run: |
+          flutter pub get
+          dart analyze
+          flutter test -j 1
+
+      - name: Install nix dependencies
+        working-directory: nix
+        run: flutter pub get
+
+      - name: Analyze & run widget tests
+        working-directory: nix
+        run: |
+          dart analyze lib/ test/widgets/
+          flutter test -j 1 test/widgets/ test/widget_test.dart
+
+      - name: Configure Android release signing (when keystore secret is provided)
+        working-directory: nix
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ]; then
+            KEYSTORE_FILE="${{ runner.temp }}/nix-release.jks"
+            printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE_FILE}"
+            {
+              echo "ANDROID_KEYSTORE_PATH=${KEYSTORE_FILE}"
+              echo "ANDROID_KEYSTORE_PASSWORD=${KEYSTORE_PASSWORD}"
+              echo "ANDROID_KEY_ALIAS=${KEY_ALIAS}"
+              echo "ANDROID_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } >> "$GITHUB_ENV"
+            echo "Production Android keystore configured."
+          else
+            echo "::warning::KEYSTORE_BASE64 secret is not configured; falling back to runner debug keystore. Ephemeral runners use different debug keys per run, so set KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD for seamless in-app upgrades across releases."
+            {
+              echo "### Signing Notice"
+              echo "- Built with the runner debug keystore because \`KEYSTORE_BASE64\` was not set."
+              echo "- Configure \`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, and \`KEY_PASSWORD\` secrets so every GitHub Actions release shares one signature for seamless in-app APK upgrades."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build universal APK, split-ABI APKs, and App Bundle
+        working-directory: nix
+        run: |
+          set -euo pipefail
+          BUILD_NAME="${{ steps.meta.outputs.build_name }}"
+          BUILD_NUMBER="${{ steps.meta.outputs.build_number }}"
+          VERSION_TAG="${{ steps.meta.outputs.tag_name }}"
+
+          OUT_DIR="${{ github.workspace }}/release-artifacts"
+          mkdir -p "${OUT_DIR}"
+
+          flutter build apk --release \
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}"
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "${OUT_DIR}/nix-${VERSION_TAG}-universal.apk"
+
+          flutter build apk --release --split-per-abi \
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            "${OUT_DIR}/nix-${VERSION_TAG}-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+            "${OUT_DIR}/nix-${VERSION_TAG}-armeabi-v7a.apk"
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk \
+            "${OUT_DIR}/nix-${VERSION_TAG}-x86_64.apk"
+
+          flutter build appbundle --release \
+            --build-name="${BUILD_NAME}" \
+            --build-number="${BUILD_NUMBER}"
+          cp build/app/outputs/bundle/release/app-release.aab \
+            "${OUT_DIR}/nix-${VERSION_TAG}.aab"
+
+          cd "${OUT_DIR}"
+          sha256sum nix-${VERSION_TAG}* > SHA256SUMS.txt
+          ls -lh "${OUT_DIR}"
+
+      - name: Prepare release notes header
+        id: notes
+        shell: bash
+        env:
+          CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          NOTES_FILE="${{ runner.temp }}/release_notes.md"
+          cat <<EOF > "${NOTES_FILE}"
+          ## Nix ${{ steps.meta.outputs.tag_name }} (Build ${{ steps.meta.outputs.build_number }})
+
+          ### Downloads
+          - **arm64-v8a APK** (\`nix-${{ steps.meta.outputs.tag_name }}-arm64-v8a.apk\`) — recommended for modern 64-bit Android devices
+          - **armeabi-v7a APK** (\`nix-${{ steps.meta.outputs.tag_name }}-armeabi-v7a.apk\`) — older 32-bit ARM devices
+          - **x86_64 APK** (\`nix-${{ steps.meta.outputs.tag_name }}-x86_64.apk\`) — Android emulators and x86_64 devices
+          - **Universal APK** (\`nix-${{ steps.meta.outputs.tag_name }}-universal.apk\`) — works on all ABIs
+          - **App Bundle** (\`nix-${{ steps.meta.outputs.tag_name }}.aab\`) & **SHA256SUMS.txt**
+          EOF
+          if [ -n "${CUSTOM_NOTES:-}" ]; then
+            printf '\n%s\n' "${CUSTOM_NOTES}" >> "${NOTES_FILE}"
+          fi
+          echo "notes_file=${NOTES_FILE}" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          name: Nix ${{ steps.meta.outputs.tag_name }}
+          body_path: ${{ steps.notes.outputs.notes_file }}
+          generate_release_notes: true
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          draft: ${{ steps.meta.outputs.draft == 'true' }}
+          make_latest: ${{ steps.meta.outputs.prerelease == 'true' && 'false' || 'true' }}
+          files: |
+            ${{ github.workspace }}/release-artifacts/nix-${{ steps.meta.outputs.tag_name }}-universal.apk
+            ${{ github.workspace }}/release-artifacts/nix-${{ steps.meta.outputs.tag_name }}-arm64-v8a.apk
+            ${{ github.workspace }}/release-artifacts/nix-${{ steps.meta.outputs.tag_name }}-armeabi-v7a.apk
+            ${{ github.workspace }}/release-artifacts/nix-${{ steps.meta.outputs.tag_name }}-x86_64.apk
+            ${{ github.workspace }}/release-artifacts/nix-${{ steps.meta.outputs.tag_name }}.aab
+            ${{ github.workspace }}/release-artifacts/SHA256SUMS.txt
+

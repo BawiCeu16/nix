@@ -1,14 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:nix/ui/controllers/padding_controller.dart';
 import 'package:flutter_remix/flutter_remix.dart';
+import 'package:nix/services/app_update_service.dart';
 import 'package:nix/ui/widgets/common/nix_list_helpers.dart';
 import 'package:nix/ui/widgets/common/nix_section_header.dart';
 import 'package:nix/ui/widgets/common/nix_bottom_spacer.dart';
+import 'package:nix/ui/widgets/dialogs/app_update_dialog.dart';
 import 'package:nix/ui/screens/settings/controllers/about_controller.dart';
 import 'package:nix_design/nix_design.dart';
 
 class AboutPage extends StatefulWidget {
-  const AboutPage({super.key});
+  final AppUpdateService? updateService;
+  final String? currentVersion;
+  final String? currentBuildNumber;
+
+  const AboutPage({
+    super.key,
+    this.updateService,
+    this.currentVersion,
+    this.currentBuildNumber,
+  });
 
   @override
   State<AboutPage> createState() => _AboutPageState();
@@ -20,7 +31,11 @@ class _AboutPageState extends State<AboutPage> {
   @override
   void initState() {
     super.initState();
-    _controller = AboutPageController()..initPackageInfo();
+    _controller = AboutPageController(updateService: widget.updateService)
+      ..initPackageInfo(
+        overrideVersion: widget.currentVersion,
+        overrideBuildNumber: widget.currentBuildNumber,
+      );
   }
 
   @override
@@ -103,11 +118,27 @@ class _AboutPageState extends State<AboutPage> {
               SizedBox(
                 width: double.infinity,
                 child: NixButton.filled(
-                  onPressed: () {},
+                  onPressed: _controller.isCheckingForUpdate ||
+                          _controller.isDownloadingUpdate
+                      ? null
+                      : () => _controller.checkForUpdate(context),
+                  isLoading: _controller.isCheckingForUpdate,
                   isExpanded: true,
-                  child: const Text('Check for update'),
+                  icon: _controller.isCheckingForUpdate
+                      ? null
+                      : const Icon(FlutterRemix.refresh_line, size: 18),
+                  child: Text(
+                    _controller.isCheckingForUpdate
+                        ? 'Checking GitHub releases...'
+                        : 'Check for update',
+                  ),
                 ),
               ),
+
+              if (_controller.availableUpdate case final release?) ...[
+                const SizedBox(height: 16),
+                _buildUpdateCard(context, colorScheme, release),
+              ],
 
               const SizedBox(height: 24),
 
@@ -191,6 +222,94 @@ class _AboutPageState extends State<AboutPage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildUpdateCard(
+    BuildContext context,
+    ColorScheme colorScheme,
+    AppReleaseInfo release,
+  ) {
+    final asset = _controller.recommendedAsset;
+    final notes = release.parsedNotes;
+
+    return NixExpandable.update(
+      initiallyExpanded: true,
+      title: Text(
+        release.displayTitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitleText: asset != null ? asset.name : release.name,
+      version: 'v${release.version}',
+      currentVersion: 'v${_controller.version}',
+      buildNumber: release.buildNumber,
+      releaseDate: release.formattedReleaseDate,
+      fileSize: asset?.formattedSize,
+      badgeText: release.isPrerelease ? 'Beta' : 'New',
+      isUpdating: _controller.isDownloadingUpdate,
+      progress: _controller.downloadProgress,
+      action: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_controller.isDownloadingUpdate) ...[
+            Text(
+              _controller.formattedDownloadProgress,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+          ] else if (_controller.hasDownloadedApk) ...[
+            Text(
+              'APK downloaded and ready to install.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (_controller.isDownloadingUpdate) ...[
+            NixButton.tonal(
+              size: NixSize.small,
+              isExpanded: true,
+              icon: const Icon(FlutterRemix.close_line, size: 16),
+              onPressed: _controller.cancelDownload,
+              child: const Text('Cancel Download'),
+            ),
+          ] else ...[
+            NixButton.filled(
+              size: NixSize.small,
+              isExpanded: true,
+              icon: Icon(
+                _controller.hasDownloadedApk
+                    ? FlutterRemix.install_line
+                    : FlutterRemix.download_2_line,
+                size: 16,
+              ),
+              onPressed: () => _controller.downloadAndInstallUpdate(context),
+              child: Text(
+                _controller.hasDownloadedApk
+                    ? 'Install APK'
+                    : 'Download in App',
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          NixButton.outlined(
+            size: NixSize.small,
+            isExpanded: true,
+            icon: const Icon(FlutterRemix.external_link_line, size: 16),
+            onPressed: () => _controller.openUpdateOnWeb(context),
+            child: const Text('Go to Web'),
+          ),
+        ],
+      ),
+      children: [
+        if (!notes.isEmpty) AppReleaseNotesView(notes: notes),
+      ],
     );
   }
 }
