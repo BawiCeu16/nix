@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nix/core/motion.dart';
 import 'package:nix/ui/miniplayer/controllers/now_playing_controller.dart';
 import 'package:nix/ui/miniplayer/now_playing.dart';
 import 'package:nix/ui/miniplayer/widgets/player_controls.dart';
@@ -633,6 +634,23 @@ void main() {
         expect(find.text('Tiny'), findsOneWidget);
       },
     );
+
+    test('NixSprings.trackSwipe is critically damped with zero overshoot', () {
+      final sim = NixSprings.trackSwipe.createSimulation(
+        start: 0.0,
+        end: 1.0,
+        velocity: 0.0,
+      );
+
+      double previous = sim.x(0.0);
+      for (int ms = 16; ms <= 450; ms += 16) {
+        final value = sim.x(ms / 1000.0);
+        expect(value, greaterThanOrEqualTo(previous - 1e-6));
+        expect(value, lessThanOrEqualTo(1.0 + 1e-6));
+        previous = value;
+      }
+      expect(sim.x(0.42), greaterThan(0.99));
+    });
   });
 }
 

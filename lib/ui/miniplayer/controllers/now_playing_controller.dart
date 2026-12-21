@@ -416,9 +416,9 @@ class NowPlayingController with ChangeNotifier {
           sOffset = sMaxOffset;
           try {
             await sAnim
-                .animateWithMotion(NixSprings.sheetSnap, target: 1.0)
+                .animateWithMotion(NixSprings.trackSwipe, target: 1.0)
                 .timeout(
-                  const Duration(milliseconds: 280),
+                  const Duration(milliseconds: 420),
                   onTimeout: () => 1.0,
                 );
           } catch (_) {}
@@ -442,9 +442,9 @@ class NowPlayingController with ChangeNotifier {
           sOffset = -sMaxOffset;
           try {
             await sAnim
-                .animateWithMotion(NixSprings.sheetSnap, target: -1.0)
+                .animateWithMotion(NixSprings.trackSwipe, target: -1.0)
                 .timeout(
-                  const Duration(milliseconds: 280),
+                  const Duration(milliseconds: 420),
                   onTimeout: () => -1.0,
                 );
           } catch (_) {}
@@ -710,21 +710,20 @@ class NowPlayingController with ChangeNotifier {
           .animateWithMotion(
             NixSprings.trackSwipe,
             target: -1.0,
-            initialVelocity: initialVelocity,
+            initialVelocity: initialVelocity.clamp(-8.0, 0.0),
           )
-          .then((_) async {
+          .then((_) {
+            if (_isDisposed) return;
             currentMusic.playPrevious();
             sOffset = 0;
             sAnim.value = 0.0;
             HapticUtils.trigger(settings);
             _isSnapping = false;
             activeGesture = ActiveGesture.none;
-            if (_swipeFadeAnim != null) {
-              await _swipeFadeAnim!.animateWithMotion(
-                NixSprings.effectsFast,
-                target: 0.0,
-              );
-            }
+            _swipeFadeAnim?.animateWithMotion(
+              NixSprings.effectsFast,
+              target: 0.0,
+            );
             notifyListeners();
           });
       return;
@@ -748,13 +747,12 @@ class NowPlayingController with ChangeNotifier {
           target: 0.0,
           initialVelocity: initialVelocity,
         )
-        .then((_) async {
-          if (_swipeFadeAnim != null) {
-            await _swipeFadeAnim!.animateWithMotion(
-              NixSprings.effectsFast,
-              target: 0.0,
-            );
-          }
+        .then((_) {
+          if (_isDisposed) return;
+          _swipeFadeAnim?.animateWithMotion(
+            NixSprings.effectsFast,
+            target: 0.0,
+          );
           activeGesture = ActiveGesture.none;
           notifyListeners();
         });
@@ -775,21 +773,20 @@ class NowPlayingController with ChangeNotifier {
           .animateWithMotion(
             NixSprings.trackSwipe,
             target: 1.0,
-            initialVelocity: initialVelocity,
+            initialVelocity: initialVelocity.clamp(0.0, 8.0),
           )
-          .then((_) async {
+          .then((_) {
+            if (_isDisposed) return;
             currentMusic.playNext();
             sOffset = 0;
             sAnim.value = 0.0;
             HapticUtils.trigger(settings);
             _isSnapping = false;
             activeGesture = ActiveGesture.none;
-            if (_swipeFadeAnim != null) {
-              await _swipeFadeAnim!.animateWithMotion(
-                NixSprings.effectsFast,
-                target: 0.0,
-              );
-            }
+            _swipeFadeAnim?.animateWithMotion(
+              NixSprings.effectsFast,
+              target: 0.0,
+            );
             notifyListeners();
           });
       return;

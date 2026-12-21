@@ -6,8 +6,9 @@ import 'package:nix/ui/widgets/dialogs/nix_dialog.dart';
 import 'package:nix_design/nix_design.dart' hide NixDialog;
 
 /// Shared structured release notes view used by both [showAppUpdateDialog]
-/// and `AboutPage`, preserving all `New`, `Changes`, `Fixes`, and `Removed`
-/// entries without truncating items.
+/// and `AboutPage`, rendering each non-empty `New`, `Changes`, `Fixes`, and
+/// `Removed` section as an expandable [NixExpandable] card without truncating
+/// any entries.
 class AppReleaseNotesView extends StatelessWidget {
   final AppReleaseNotes notes;
 
@@ -16,14 +17,37 @@ class AppReleaseNotesView extends StatelessWidget {
     required this.notes,
   });
 
+  IconData _sectionIcon(String title) {
+    switch (title.toLowerCase()) {
+      case 'new':
+        return FlutterRemix.add_circle_line;
+      case 'changes':
+        return FlutterRemix.refresh_line;
+      case 'fixes':
+        return FlutterRemix.tools_line;
+      case 'removed':
+        return FlutterRemix.delete_bin_line;
+      default:
+        return FlutterRemix.file_list_3_line;
+    }
+  }
+
+  NixTilePosition _sectionPosition(int index, int count) {
+    if (count <= 1) return NixTilePosition.single;
+    if (index == 0) return NixTilePosition.first;
+    if (index == count - 1) return NixTilePosition.last;
+    return NixTilePosition.middle;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final sections = notes.sections;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (notes.message != null && notes.message!.isNotEmpty) ...[
           Text(
@@ -34,43 +58,71 @@ class AppReleaseNotesView extends StatelessWidget {
               height: 1.35,
             ),
           ),
-          if (notes.sections.isNotEmpty) const SizedBox(height: 10),
+          if (sections.isNotEmpty) const SizedBox(height: 10),
         ],
-        for (var i = 0; i < notes.sections.length; i++) ...[
-          if (i > 0) const SizedBox(height: 10),
-          Text(
-            notes.sections[i].title,
-            style: textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w600,
+        for (var i = 0; i < sections.length; i++) ...[
+          if (i > 0) const SizedBox(height: 2),
+          NixExpandable(
+            initiallyExpanded: true,
+            tilePosition: _sectionPosition(i, sections.length),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            backgroundColor: colorScheme.surfaceContainerLow,
+            expandedBackgroundColor: colorScheme.surfaceContainerLow,
+            leading: Icon(
+              _sectionIcon(sections[i].title),
+              size: 16,
               color: colorScheme.primary,
             ),
-          ),
-          const SizedBox(height: 4),
-          for (final item in notes.sections[i].items)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '• ',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      item,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
-                    ),
-                  ),
-                ],
+            title: Text(
+              sections[i].title,
+              style: textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurface,
               ),
             ),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '${sections[i].items.length}',
+                style: textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onPrimaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            children: [
+              for (final item in sections[i].items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '• ',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          item,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ],
       ],
     );

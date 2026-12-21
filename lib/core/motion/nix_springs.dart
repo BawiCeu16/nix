@@ -80,12 +80,12 @@ abstract final class NixSprings {
     snapToEnd: true,
   );
 
-  /// Crisp low-mass physics spring for NowPlaying artwork and track swiping.
+  /// Smooth critically damped spring for NowPlaying artwork and track swiping.
   static final SpringMotion trackSwipe = SpringMotion(
     SpringDescription.withDampingRatio(
-      ratio: 0.82,
-      stiffness: 650.0,
-      mass: 0.6,
+      ratio: 1.0,
+      stiffness: 360.0,
+      mass: 1.0,
     ),
     snapToEnd: true,
   );

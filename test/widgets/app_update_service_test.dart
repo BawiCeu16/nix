@@ -512,7 +512,10 @@ Fixes:
         await tester.pump(const Duration(milliseconds: 300));
 
         // Inline NixExpandable.update card shows changelog + both action options.
-        expect(find.byType(NixExpandable), findsOneWidget);
+        expect(
+          find.byWidgetPredicate((w) => w is NixExpandable && w.isUpdateTile),
+          findsOneWidget,
+        );
         expect(find.text('Go to Web'), findsOneWidget);
         expect(find.text('Download in App'), findsOneWidget);
 
@@ -667,6 +670,17 @@ Fixes:
         expect(find.text('v1.0.1-beta.1 - Smooth Updater Flow'), findsOneWidget);
         expect(find.text('Fixed 10+ bullet truncation on update dialog'), findsOneWidget);
         expect(find.text('Removed'), findsNothing);
+
+        // Toggle the Fixes section closed and open again via its expandable header.
+        await tester.ensureVisible(find.text('Fixes'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Fixes'));
+        await tester.pumpAndSettle();
+        expect(find.text('Fixed 10+ bullet truncation on update dialog'), findsNothing);
+
+        await tester.tap(find.text('Fixes'));
+        await tester.pumpAndSettle();
+        expect(find.text('Fixed 10+ bullet truncation on update dialog'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
