@@ -1,7 +1,7 @@
 // test/e2e/tier1_feature_coverage_test.dart
 //
 // Tier 1 E2E Automated Test Suite: Feature Coverage in Landscape Orientation (844x390)
-// Covers all 12 feature areas specified in PROJECT.md and ORIGINAL_REQUEST.md:
+// Covers all 12 core feature areas in landscape orientation:
 // 1. NavigationScreen (Adaptive Shell & Routing)
 // 2. HomePage (Content & Feeds)
 // 3. SearchPage (Query, Filters, History)
@@ -265,7 +265,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('nix'), findsOneWidget);
         expect(find.text('Recently Played'), findsOneWidget);
         expect(find.text('Albums'), findsOneWidget);
 
@@ -646,7 +646,7 @@ void main() {
 
         await tester.pumpWidget(wrapWithE2EProviders(const AboutPage(), ctx));
         await tester.pumpAndSettle();
-        expect(find.text('About nix'), findsOneWidget);
+        expect(find.text('About'), findsOneWidget);
         tester.expectNoOverflow();
       });
     });

@@ -60,7 +60,7 @@ jobs:
 
       - name: Analyze nix
         working-directory: nix
-        run: dart analyze lib/ test/widgets/
+        run: dart analyze lib/ test/
 
       - name: Run widget & smoke tests
         working-directory: nix

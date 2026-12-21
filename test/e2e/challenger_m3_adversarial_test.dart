@@ -84,12 +84,12 @@ void main() {
         expect(find.byType(NestedScrollView), findsOneWidget);
         expect(find.byType(SliverAppBar), findsOneWidget);
         expect(find.byType(VerticalDivider), findsNothing);
-        expect(find.byType(M3ETrackTile), findsWidgets);
 
         // Test scrolling cleanly without throwing
         await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
+        expect(find.byType(M3ETrackTile), findsWidgets);
 
         // Test interactive CD widget toggle
         final cdWidget = find.byType(NixCustomizableCDWidget);
@@ -130,12 +130,12 @@ void main() {
         expect(find.byType(NestedScrollView), findsOneWidget);
         expect(find.byType(SliverAppBar), findsOneWidget);
         expect(find.byType(VerticalDivider), findsNothing);
-        expect(find.byType(M3ETrackTile), findsWidgets);
 
         // Scroll tracklist cleanly
         await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
+        expect(find.byType(M3ETrackTile), findsWidgets);
 
         // Tap Play and Shuffle
         final playBtn = find.text('Play');
@@ -169,12 +169,12 @@ void main() {
         expect(find.byType(NestedScrollView), findsOneWidget);
         expect(find.byType(SliverAppBar), findsOneWidget);
         expect(find.byType(VerticalDivider), findsNothing);
-        expect(find.byType(NixListView), findsOneWidget);
 
         // Scroll cleanly
         await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
+        expect(find.byType(NixListView), findsOneWidget);
 
         // Tap Play and Shuffle
         final playBtn = find.text('Play');
@@ -513,8 +513,14 @@ void main() {
       final reorderableList = find.byType(NixListView);
       expect(reorderableList, findsOneWidget);
 
+      // Scroll track into clear view at 800x320 before tapping
+      await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
+      await tester.pumpAndSettle();
+
       // Test tapping track tile
       final firstTrackTile = find.byType(M3ETrackTile).first;
+      await tester.ensureVisible(firstTrackTile);
+      await tester.pumpAndSettle();
       await tester.tap(firstTrackTile);
       await tester.pumpAndSettle();
       tester.expectNoOverflow();

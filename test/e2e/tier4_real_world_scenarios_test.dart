@@ -29,7 +29,6 @@ import 'package:nix/ui/miniplayer/widgets/queue_view.dart';
 import 'package:nix/ui/miniplayer/widgets/track_image.dart';
 import 'package:nix/ui/miniplayer/widgets/player_controls.dart';
 import 'package:nix/ui/widgets/dialogs/playlist_dialogs.dart';
-import 'package:nix/ui/widgets/tiles/m3e_track_tile.dart';
 import 'package:nix_design/nix_design.dart' show NixSnackBar;
 
 import 'e2e_test_harness.dart';

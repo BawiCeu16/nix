@@ -146,7 +146,6 @@ class TestCurrentMusicProvider extends CurrentMusicProvider {
     setTrackForTest(track, playlist: playlist, playing: true);
   }
 
-  @override
   Future<void> playPlaylist(Playlist playlist, {int initialIndex = 0}) async {
     final track = playlist.tracks.isNotEmpty
         ? playlist.tracks[initialIndex]

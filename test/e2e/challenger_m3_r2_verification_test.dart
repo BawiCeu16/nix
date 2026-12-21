@@ -125,11 +125,11 @@ void main() {
           reason: 'Unified detail screen ($label) uses SliverAppBar',
         );
         expect(find.byType(VerticalDivider), findsNothing);
-        expect(find.byType(NixListView), findsOneWidget);
 
         await tester.fling(find.byType(CustomScrollView).first, const Offset(0, -300), 800);
         await tester.pumpAndSettle();
         tester.expectNoOverflow();
+        expect(find.byType(NixListView), findsOneWidget);
       });
     }
   });

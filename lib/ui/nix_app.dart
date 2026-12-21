@@ -1,4 +1,6 @@
 import 'package:dynamic_color/dynamic_color.dart';
+// Needed for DynamicColorBuilder's legacy ColorScheme callback until dynamic_color migrates to material_ui.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart' as legacy show ColorScheme;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
