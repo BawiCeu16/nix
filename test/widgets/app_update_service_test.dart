@@ -106,6 +106,64 @@ void main() {
     });
   });
 
+  group('AppReleaseInfo.selectBestApkAsset', () {
+    AppReleaseAsset apk(String name) => AppReleaseAsset(
+          name: name,
+          downloadUrl:
+              'https://github.com/BawiCeu16/nix/releases/download/v1.0.3/$name',
+          sizeBytes: 100,
+          contentType: 'application/vnd.android.package-archive',
+        );
+
+    final release = AppReleaseInfo(
+      tagName: 'v1.0.3',
+      name: 'Nix v1.0.3',
+      buildNumber: '1000304',
+      htmlUrl: 'https://github.com/BawiCeu16/nix/releases/tag/v1.0.3',
+      body: '',
+      isPrerelease: false,
+      publishedAt: null,
+      parsedVersion: const AppVersion(major: 1, minor: 0, patch: 3),
+      assets: [
+        apk('nix-v1.0.3-arm64-v8a.apk'),
+        apk('nix-v1.0.3-armeabi-v7a.apk'),
+        apk('nix-v1.0.3-universal.apk'),
+        apk('nix-v1.0.3-x86_64.apk'),
+      ],
+    );
+
+    test('matches exact ABI names and avoids substring false matches', () {
+      expect(
+        release.selectBestApkAsset(['arm64-v8a'])?.name,
+        'nix-v1.0.3-arm64-v8a.apk',
+      );
+      expect(
+        release.selectBestApkAsset(['armeabi-v7a'])?.name,
+        'nix-v1.0.3-armeabi-v7a.apk',
+      );
+      expect(
+        release.selectBestApkAsset(['x86_64'])?.name,
+        'nix-v1.0.3-x86_64.apk',
+      );
+      expect(
+        release.selectBestApkAsset(['x86'])?.name,
+        'nix-v1.0.3-universal.apk',
+      );
+      expect(
+        release.selectBestApkAsset(['armeabi'])?.name,
+        'nix-v1.0.3-universal.apk',
+      );
+      expect(
+        release.selectBestApkAsset(['arm64'])?.name,
+        'nix-v1.0.3-universal.apk',
+      );
+      expect(
+        release.selectBestApkAsset(['x86', 'arm64-v8a'])?.name,
+        'nix-v1.0.3-arm64-v8a.apk',
+      );
+    });
+  });
+
   group('AppUpdateService', () {
     test('parses GitHub Actions releases, ABI APK priority, and changelog', () async {
       final client = MockClient((request) async {

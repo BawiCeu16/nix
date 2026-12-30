@@ -493,8 +493,11 @@ class AppReleaseInfo {
     for (final abi in deviceAbis) {
       final token = abi.trim().toLowerCase();
       if (token.isEmpty) continue;
+      final tokenPattern = RegExp(
+        '(^|[-_.])${RegExp.escape(token)}\\.apk\$',
+      );
       for (final asset in apks) {
-        if (asset.name.toLowerCase().contains(token)) {
+        if (tokenPattern.hasMatch(asset.name.toLowerCase())) {
           return asset;
         }
       }

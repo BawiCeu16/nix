@@ -2,8 +2,8 @@
 
 ## v1.0.3
 
-Update Name: v1.0.3 - Modern Back Navigation
-Message: Improves system back navigation so leaving Search, Library, or Settings returns to Home before exiting the app.
+Update Name: v1.0.3 - Modern Back Navigation & Updater Fixes
+Message: Improves system back navigation to return to Home from other tabs, and fixes Android updater ABI detection and in-app APK installation.
 
 Changes:
 - Updated system back navigation from Search, Library, and Settings roots to return to the Home tab instead of exiting immediately
@@ -11,6 +11,11 @@ Changes:
 - Unfocused active inputs (such as the Search field) when returning to Home via system back
 - Added `onStackChanged` callback tracking to `_TabRouteBackObserver` so `canExitApp` stays in sync with Home tab nested routes
 - Updated predictive back arbitration test and added regression tests for Settings, Library, Search, and NowPlaying back-to-Home flows
+
+Fixes:
+- Registered `.MainActivity` (extending `AudioServiceActivity`) in `AndroidManifest.xml` so the `com.c.nix/app_updater` channel works for ABI detection and in-app APK installation while keeping background audio playback intact
+- Anchored `AppReleaseInfo.selectBestApkAsset` ABI matching to exact `.apk` suffixes so prefix ABIs like `x86` or `armeabi` never match `x86_64` or `armeabi-v7a` split APKs
+- Added regression tests for exact ABI matching in `app_update_service_test.dart`
 
 ## v1.0.2
 
