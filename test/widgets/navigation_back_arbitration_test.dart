@@ -325,7 +325,7 @@ void main() {
       );
 
       testWidgets(
-        'Hidden tab second page does not intercept predictive back gesture on active tab',
+        'Predictive back on non-Home root returns to Home without popping Home nested page',
         (tester) async {
           tester.setPortrait(E2EResolutions.phonePortrait);
           await tester.pumpWidget(
@@ -345,15 +345,140 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(LibraryPage), findsOneWidget);
 
-          // Predictive back on active Library root must NOT pop Home's hidden second page
+          // Predictive back on active Library root returns to Home without
+          // popping Home's hidden second page.
           expect(await _sendPredictiveBackGesture(tester), isFalse);
-
-          // Switch back to Home tab -> second page is still intact
-          await tester.tap(find.byIcon(FlutterRemix.home_line));
-          await tester.pumpAndSettle();
+          expect(find.byIcon(FlutterRemix.home_fill), findsOneWidget);
           expect(find.text('HiddenTabSecondPage'), findsOneWidget);
+
+          // Next predictive back pops Home's second page.
+          expect(await _sendPredictiveBackGesture(tester), isTrue);
+          expect(find.text('HiddenTabSecondPage'), findsNothing);
+          expect(find.byType(HomePage), findsOneWidget);
         },
         variant: TargetPlatformVariant.only(TargetPlatform.android),
+      );
+
+      testWidgets(
+        'System back from Settings, Library, and Search roots returns to Home tab',
+        (tester) async {
+          tester.setPortrait(E2EResolutions.phonePortrait);
+          int systemPopCalls = 0;
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            (MethodCall call) async {
+              if (call.method == 'SystemNavigator.pop') {
+                systemPopCalls++;
+              }
+              return null;
+            },
+          );
+          addTearDown(() {
+            tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+              SystemChannels.platform,
+              null,
+            );
+          });
+
+          await tester.pumpWidget(
+            wrapWithE2EProviders(const NavigationScreen(), ctx),
+          );
+          await tester.pumpAndSettle();
+
+          final Finder navBar = find.byType(NavigationBar);
+
+          // Navigate to Settings -> Appearance -> back -> Settings -> back -> Home
+          await tester.tap(
+            find.descendant(
+              of: navBar,
+              matching: find.byIcon(FlutterRemix.settings_3_line),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Appearance'));
+          await tester.pumpAndSettle();
+          expect(find.byType(AppearanceSettingsPage), findsOneWidget);
+
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await tester.pumpAndSettle();
+          expect(find.byType(AppearanceSettingsPage), findsNothing);
+          expect(find.byType(SettingsPage), findsOneWidget);
+          expect(find.byIcon(FlutterRemix.settings_3_fill), findsOneWidget);
+          expect(systemPopCalls, 0);
+
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await tester.pumpAndSettle();
+          expect(find.byIcon(FlutterRemix.home_fill), findsOneWidget);
+          expect(systemPopCalls, 0);
+
+          // Library -> back -> Home
+          await tester.tap(
+            find.descendant(
+              of: navBar,
+              matching: find.byIcon(FlutterRemix.music_2_line),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byIcon(FlutterRemix.music_2_fill), findsOneWidget);
+
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await tester.pumpAndSettle();
+          expect(find.byIcon(FlutterRemix.home_fill), findsOneWidget);
+          expect(systemPopCalls, 0);
+
+          // Search -> back -> Home
+          await tester.tap(
+            find.descendant(
+              of: navBar,
+              matching: find.byIcon(FlutterRemix.search_line),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byIcon(FlutterRemix.search_fill), findsOneWidget);
+
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await tester.pumpAndSettle();
+          expect(find.byIcon(FlutterRemix.home_fill), findsOneWidget);
+          expect(systemPopCalls, 0);
+
+          // Home root -> PopScope allows system back to exit app
+          final PopScope<dynamic> homePopScope = tester.widget<PopScope<dynamic>>(
+            find.byType(PopScope<dynamic>).first,
+          );
+          expect(homePopScope.canPop, isTrue);
+          expect(await tester.binding.handlePopRoute(), isFalse);
+        },
+      );
+
+      testWidgets(
+        'System back closes NowPlaying before returning from Settings to Home tab',
+        (tester) async {
+          tester.setPortrait(E2EResolutions.phonePortrait);
+          ctx.currentMusicProvider.setTrackForTest(tracks.first);
+          await tester.pumpWidget(
+            wrapWithE2EProviders(const NavigationScreen(), ctx),
+          );
+          await tester.pumpAndSettle();
+
+          // Switch to Settings tab and expand NowPlaying
+          await tester.tap(find.byIcon(FlutterRemix.settings_3_line));
+          await tester.pumpAndSettle();
+          expect(find.byIcon(FlutterRemix.settings_3_fill), findsOneWidget);
+
+          await tester.tap(find.text(tracks.first.title).first);
+          await tester.pumpAndSettle();
+          expect(find.byTooltip('Show Lyrics'), findsOneWidget);
+
+          // 1st back collapses NowPlaying and stays on Settings
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await tester.pumpAndSettle();
+          expect(find.byIcon(FlutterRemix.settings_3_fill), findsOneWidget);
+
+          // 2nd back returns from Settings to Home
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await tester.pumpAndSettle();
+          expect(find.byIcon(FlutterRemix.home_fill), findsOneWidget);
+        },
       );
 
       testWidgets(

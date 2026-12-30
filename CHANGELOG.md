@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.0.3
+
+Update Name: v1.0.3 - Modern Back Navigation
+Message: Improves system back navigation so leaving Search, Library, or Settings returns to Home before exiting the app.
+
+Changes:
+- Updated system back navigation from Search, Library, and Settings roots to return to the Home tab instead of exiting immediately
+- Bound `PopScope.canPop` to live `NavigationScreenController.canExitApp` state to enable native Android predictive back-to-launcher on the Home root
+- Unfocused active inputs (such as the Search field) when returning to Home via system back
+- Added `onStackChanged` callback tracking to `_TabRouteBackObserver` so `canExitApp` stays in sync with Home tab nested routes
+- Updated predictive back arbitration test and added regression tests for Settings, Library, Search, and NowPlaying back-to-Home flows
+
 ## v1.0.2
 
 Update Name: v1.0.2 - Smooth Motion & Cleanup

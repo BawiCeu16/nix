@@ -176,7 +176,7 @@ class _NavigationScreenState extends State<NavigationScreen>
         return Consumer<WillPopProvider>(
           builder: (context, willPop, child) {
             return PopScope(
-              canPop: false,
+              canPop: _controller.canExitApp,
               onPopInvokedWithResult: (bool didPop, dynamic result) =>
                   _controller.handlePopInvoked(
                     didPop: didPop,

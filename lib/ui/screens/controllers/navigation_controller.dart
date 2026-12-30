@@ -7,13 +7,17 @@ import 'package:nix/providers/current_music_provider.dart';
 import 'package:nix/providers/will_pop_provider.dart';
 
 class NavigationScreenController extends ChangeNotifier {
-  int _selectedIndex = 0;
+  static const int homeTabIndex = 0;
+
+  int _selectedIndex = homeTabIndex;
   int get selectedIndex => _selectedIndex;
 
   late final AnimationController animation;
   double? bottom;
   bool _isPlayerOpen = false;
   bool get isPlayerOpen => _isPlayerOpen;
+  bool _lastCanExitApp = true;
+  bool _canExitSyncScheduled = false;
 
   final List<GlobalKey<NavigatorState>> navigatorKeys = [
     GlobalKey<NavigatorState>(),
@@ -29,8 +33,10 @@ class NavigationScreenController extends ChangeNotifier {
 
   late final List<_TabRouteBackObserver> _tabObservers = List.generate(
     navigatorKeys.length,
-    (index) =>
-        _TabRouteBackObserver(canPopNotifier: _tabCanPopListenables[index]),
+    (index) => _TabRouteBackObserver(
+      canPopNotifier: _tabCanPopListenables[index],
+      onStackChanged: index == homeTabIndex ? _scheduleCanExitAppSync : null,
+    ),
   );
 
   CurrentMusicProvider? _musicProvider;
@@ -124,6 +130,47 @@ class NavigationScreenController extends ChangeNotifier {
     _syncTabBackGates();
   }
 
+  /// Whether the app is at the root of the Home tab with no overlays, expanded
+  /// player, or pushed nested routes, allowing the system back gesture to exit
+  /// (and enabling Android predictive back-to-launcher).
+  bool get canExitApp {
+    if (_isDisposed) return true;
+    if (_selectedIndex != homeTabIndex) return false;
+    if (_rootRoute != null &&
+        (!_rootRoute!.isCurrent || !_rootRoute!.isFirst)) {
+      return false;
+    }
+    if (animation.value > 0.01 || _isPlayerOpen) return false;
+    if (navigatorKeys[homeTabIndex].currentState?.canPop() ?? false) {
+      return false;
+    }
+    return true;
+  }
+
+  void _scheduleCanExitAppSync() {
+    if (_isDisposed) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (_canExitSyncScheduled) return;
+      _canExitSyncScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _canExitSyncScheduled = false;
+        _notifyCanExitAppIfChanged();
+      });
+      return;
+    }
+    _notifyCanExitAppIfChanged();
+  }
+
+  void _notifyCanExitAppIfChanged() {
+    if (_isDisposed) return;
+    final bool current = canExitApp;
+    if (current != _lastCanExitApp) {
+      _lastCanExitApp = current;
+      notifyListeners();
+    }
+  }
+
   bool _canTabHandleBack(int index) {
     if (_isDisposed) return false;
     if (index != _selectedIndex) return false;
@@ -134,6 +181,7 @@ class NavigationScreenController extends ChangeNotifier {
 
   void _syncTabBackGates() {
     if (_isDisposed) return;
+    _lastCanExitApp = canExitApp;
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       if (_syncScheduled) return;
@@ -228,7 +276,14 @@ class NavigationScreenController extends ChangeNotifier {
       if (handled) return;
     }
 
-    // 4. If at the root of the tab and player is closed, allow app to close.
+    // 4. If at the root of a non-Home tab, return to the Home tab.
+    if (_selectedIndex != homeTabIndex) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      setSelectedIndex(homeTabIndex);
+      return;
+    }
+
+    // 5. If at the root of the Home tab and player is closed, allow app to close.
     SystemNavigator.pop();
   }
 
@@ -296,9 +351,13 @@ class _TabCanPopListenable extends ChangeNotifier
 /// predictive back gestures cannot bypass root dialogs, overlays, or the open
 /// NowPlaying sheet.
 class _TabRouteBackObserver extends NavigatorObserver {
-  _TabRouteBackObserver({required this.canPopNotifier});
+  _TabRouteBackObserver({
+    required this.canPopNotifier,
+    this.onStackChanged,
+  });
 
   final ValueListenable<bool> canPopNotifier;
+  final VoidCallback? onStackChanged;
   final Map<ModalRoute<dynamic>, _TabRoutePopEntry> _entries = {};
 
   void _attach(Route<dynamic>? route) {
@@ -320,6 +379,7 @@ class _TabRouteBackObserver extends NavigatorObserver {
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (previousRoute != null) {
       _attach(route);
+      onStackChanged?.call();
     }
   }
 
@@ -329,16 +389,19 @@ class _TabRouteBackObserver extends NavigatorObserver {
     if (newRoute != null && !newRoute.isFirst) {
       _attach(newRoute);
     }
+    onStackChanged?.call();
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _detach(route);
+    onStackChanged?.call();
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _detach(route);
+    onStackChanged?.call();
   }
 
   void dispose() {
